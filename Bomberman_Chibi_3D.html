@@ -1,0 +1,3569 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Bomberman Chibi 3D — Edição Clássica Moderna</title>
+    <!-- Fontes do Google: Arcade Retrô e Chibi Moderno -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&family=Press+Start+2P&family=Nunito:wght@700;900&display=swap" rel="stylesheet">
+    <!-- Bibliotecas Three.js e Tone.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+    <style>
+        :root {
+            --primary-blue: #1d75f0;
+            --primary-pink: #ff2e75;
+            --primary-yellow: #ffc000;
+            --accent-glow: #00f2fe;
+            --bg-dark: #0c1020;
+            --brick-orange: #ff6b35;
+            --gold-bright: #ffd152;
+            --danger-red: #ff3838;
+            --success-green: #2ecc71;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+            margin: 0;
+            padding: 0;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: var(--bg-dark);
+            font-family: 'Fredoka', 'Nunito', sans-serif;
+            color: #ffffff;
+        }
+
+        #game-container {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            touch-action: none;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Tipografia de arcade retrô */
+        .arcade-font {
+            font-family: 'Press Start 2P', monospace;
+        }
+
+        /* CAMADA DE INTERFACE HUD */
+        #hud-layer {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 20;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 14px 18px;
+        }
+
+        /* Top Bar de Status Estilo Arcade Moderno */
+        .hud-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            width: 100%;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .hud-card {
+            background: rgba(12, 16, 32, 0.75);
+            border: 2px solid rgba(255, 255, 255, 0.18);
+            border-radius: 14px;
+            padding: 8px 16px;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4), inset 0 0 10px rgba(255, 255, 255, 0.05);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            pointer-events: auto;
+        }
+
+        .stage-badge {
+            background: linear-gradient(135deg, #ff2e75, #ff6b35);
+            border-radius: 8px;
+            padding: 5px 12px;
+            font-size: 13px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            box-shadow: 0 4px 12px rgba(255, 46, 117, 0.5);
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+        }
+
+        .hud-stat {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+        }
+
+        .stat-label {
+            font-size: 9px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: #8da2c0;
+            font-weight: 700;
+        }
+
+        .stat-val {
+            font-size: 17px;
+            font-weight: 700;
+            color: #ffffff;
+            text-shadow: 0 0 8px rgba(0, 242, 254, 0.4);
+            font-family: 'Press Start 2P', monospace;
+        }
+
+        .stat-val.score {
+            color: #ffe600;
+            text-shadow: 0 0 10px rgba(255, 230, 0, 0.6);
+        }
+
+        .stat-val.timer {
+            color: #2ecc71;
+            transition: color 0.3s;
+        }
+
+        .stat-val.timer.urgent {
+            color: #ff3838;
+            animation: pulse-urgent 0.6s infinite alternate;
+        }
+
+        @keyframes pulse-urgent {
+            from { transform: scale(1); text-shadow: 0 0 6px #ff3838; }
+            to { transform: scale(1.1); text-shadow: 0 0 16px #ff0000; }
+        }
+
+        /* Painel de Vidas */
+        .lives-box {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .chibi-heart {
+            font-size: 18px;
+            color: #ff2e75;
+            filter: drop-shadow(0 0 6px #ff2e75);
+            animation: heart-beat 1.2s infinite ease-in-out;
+        }
+
+        @keyframes heart-beat {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.15); }
+        }
+
+        /* Barra de Power-ups Ativos */
+        .powerup-dock {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(12, 16, 32, 0.7);
+            border: 2px solid rgba(255, 255, 255, 0.15);
+            border-radius: 30px;
+            padding: 6px 14px;
+            backdrop-filter: blur(8px);
+            pointer-events: auto;
+        }
+
+        .powerup-pill {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 18px;
+            padding: 4px 10px;
+            font-size: 12px;
+            font-weight: 700;
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .powerup-pill.active {
+            background: linear-gradient(135deg, rgba(0, 242, 254, 0.3), rgba(29, 117, 240, 0.4));
+            border: 1px solid var(--accent-glow);
+            box-shadow: 0 0 10px rgba(0, 242, 254, 0.3);
+            transform: translateY(-2px);
+        }
+
+        .powerup-icon {
+            font-size: 16px;
+        }
+
+        /* Botões de Controle do Topo (Câmera, Som, Pausa) */
+        .hud-actions {
+            display: flex;
+            gap: 8px;
+            pointer-events: auto;
+        }
+
+        .action-circle-btn {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: rgba(18, 24, 46, 0.85);
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+        }
+
+        .action-circle-btn:hover {
+            transform: scale(1.1);
+            border-color: var(--accent-glow);
+            box-shadow: 0 0 14px var(--accent-glow);
+        }
+
+        .action-circle-btn:active {
+            transform: scale(0.92);
+        }
+
+        /* ALERTAS DE FASE E MENSAGENS CENTRAIS */
+        .center-announcer {
+            position: fixed;
+            top: 40%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            pointer-events: none;
+            z-index: 25;
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            opacity: 0;
+            scale: 0.5;
+        }
+
+        .center-announcer.show {
+            opacity: 1;
+            scale: 1;
+        }
+
+        .announcer-title {
+            font-family: 'Press Start 2P', monospace;
+            font-size: clamp(24px, 5vw, 44px);
+            color: #ffffff;
+            text-shadow: 0 0 18px #ff2e75, 0 6px 0 #9c0033;
+            letter-spacing: 2px;
+            text-align: center;
+            margin-bottom: 8px;
+        }
+
+        .announcer-sub {
+            font-size: clamp(14px, 2.5vw, 22px);
+            font-weight: 700;
+            color: #ffe600;
+            text-shadow: 0 2px 10px rgba(0, 0, 0, 0.8);
+            letter-spacing: 1px;
+            background: rgba(12, 16, 32, 0.7);
+            padding: 6px 20px;
+            border-radius: 20px;
+            border: 1px solid rgba(255, 230, 0, 0.4);
+        }
+
+        /* TEXTOS FLUTUANTES DE PONTUAÇÃO (FLOATING CALLOUTS) */
+        .score-callout {
+            position: fixed;
+            pointer-events: none;
+            font-family: 'Press Start 2P', monospace;
+            font-size: 13px;
+            font-weight: 700;
+            color: #ffe600;
+            text-shadow: 0 0 6px #ff6b35, 0 2px 0 #000000;
+            z-index: 30;
+            transform: translate(-50%, -50%);
+            animation: float-up-fade 1.1s forwards cubic-bezier(0.165, 0.84, 0.44, 1);
+        }
+
+        @keyframes float-up-fade {
+            0% { opacity: 0; transform: translate(-50%, -50%) scale(0.6); }
+            20% { opacity: 1; transform: translate(-50%, -75%) scale(1.2); }
+            80% { opacity: 1; transform: translate(-50%, -120%) scale(1.0); }
+            100% { opacity: 0; transform: translate(-50%, -150%) scale(0.8); }
+        }
+
+        /* CONTROLES MOBILE / TOUCH */
+        #touch-controls {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 22;
+            display: none; /* Ativado se suporte touch ou tela pequena */
+        }
+
+        .touch-dpad {
+            position: absolute;
+            bottom: 24px;
+            left: 24px;
+            width: 140px;
+            height: 140px;
+            pointer-events: auto;
+        }
+
+        .dpad-btn {
+            position: absolute;
+            background: rgba(255, 255, 255, 0.15);
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #fff;
+            font-size: 20px;
+            touch-action: manipulation;
+            backdrop-filter: blur(6px);
+        }
+
+        .dpad-btn:active, .dpad-btn.pressed {
+            background: rgba(0, 242, 254, 0.5);
+            border-color: #00f2fe;
+            box-shadow: 0 0 15px #00f2fe;
+        }
+
+        .dpad-up { top: 0; left: 45px; width: 50px; height: 45px; }
+        .dpad-down { bottom: 0; left: 45px; width: 50px; height: 45px; }
+        .dpad-left { top: 45px; left: 0; width: 45px; height: 50px; }
+        .dpad-right { top: 45px; right: 0; width: 45px; height: 50px; }
+        .dpad-center { top: 45px; left: 45px; width: 50px; height: 50px; border-radius: 50%; opacity: 0.3; }
+
+        .touch-action-buttons {
+            position: absolute;
+            bottom: 28px;
+            right: 24px;
+            display: flex;
+            gap: 16px;
+            align-items: flex-end;
+            pointer-events: auto;
+        }
+
+        .touch-btn {
+            border-radius: 50%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: #fff;
+            font-weight: 700;
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+            border: 3px solid rgba(255, 255, 255, 0.4);
+            touch-action: manipulation;
+            transition: transform 0.1s, box-shadow 0.1s;
+        }
+
+        .touch-btn:active {
+            transform: scale(0.92);
+        }
+
+        .touch-btn-bomb {
+            width: 78px;
+            height: 78px;
+            background: radial-gradient(circle at 35% 30%, #ff5252, #c0392b);
+            font-size: 13px;
+        }
+
+        .touch-btn-detonate {
+            width: 64px;
+            height: 64px;
+            background: radial-gradient(circle at 35% 30%, #ff2e75, #9c0033);
+            font-size: 11px;
+            display: none; /* Exibido apenas se tiver poder de detonador */
+        }
+
+        /* MODAIS E TELAS OVERLAY (START, PAUSE, GAMEOVER, VITORIA) */
+        .overlay-screen {
+            position: fixed;
+            inset: 0;
+            background: rgba(10, 14, 28, 0.88);
+            backdrop-filter: blur(12px);
+            z-index: 50;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.35s ease;
+        }
+
+        .overlay-screen.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .modal-card {
+            background: linear-gradient(145deg, #18223d, #0f1526);
+            border: 2px solid rgba(0, 242, 254, 0.4);
+            border-radius: 24px;
+            padding: 32px 36px;
+            max-width: 540px;
+            width: 100%;
+            box-shadow: 0 16px 40px rgba(0, 0, 0, 0.7), 0 0 30px rgba(0, 242, 254, 0.2);
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+            animation: modal-pop 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        @keyframes modal-pop {
+            from { transform: scale(0.85); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        .logo-title {
+            font-family: 'Press Start 2P', monospace;
+            font-size: clamp(22px, 4.5vw, 36px);
+            background: linear-gradient(135deg, #ffe600, #ff6b35, #ff2e75);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            filter: drop-shadow(0 4px 12px rgba(255, 107, 53, 0.6));
+            letter-spacing: 2px;
+            line-height: 1.3;
+        }
+
+        .chibi-tagline {
+            font-size: 15px;
+            color: #8da2c0;
+            font-weight: 600;
+        }
+
+        .btn-modern {
+            background: linear-gradient(135deg, #00f2fe, #1d75f0);
+            border: none;
+            border-radius: 16px;
+            padding: 14px 28px;
+            color: #ffffff;
+            font-family: 'Press Start 2P', monospace;
+            font-size: 14px;
+            letter-spacing: 1px;
+            cursor: pointer;
+            box-shadow: 0 6px 20px rgba(0, 242, 254, 0.4);
+            transition: all 0.25s ease;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            text-transform: uppercase;
+        }
+
+        .btn-modern:hover {
+            transform: translateY(-3px) scale(1.02);
+            box-shadow: 0 10px 28px rgba(0, 242, 254, 0.6);
+            background: linear-gradient(135deg, #38f9d7, #43e97b);
+        }
+
+        .btn-modern:active {
+            transform: translateY(1px);
+        }
+
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            box-shadow: none;
+            font-size: 12px;
+            padding: 10px 20px;
+        }
+
+        .btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.2);
+            border-color: #ffffff;
+        }
+
+        .instructions-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+            text-align: left;
+            background: rgba(0, 0, 0, 0.25);
+            padding: 14px;
+            border-radius: 14px;
+            font-size: 13px;
+        }
+
+        .inst-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .key-badge {
+            background: rgba(255, 255, 255, 0.15);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            border-radius: 6px;
+            padding: 3px 7px;
+            font-family: monospace;
+            font-weight: 700;
+            color: #ffe600;
+            font-size: 11px;
+        }
+
+        /* Notificação rápida estilo Toast */
+        #game-toast {
+            position: fixed;
+            bottom: 24px;
+            left: 50%;
+            transform: translateX(-50%) translateY(100px);
+            background: rgba(18, 24, 46, 0.9);
+            border: 1px solid var(--accent-glow);
+            box-shadow: 0 8px 24px rgba(0, 242, 254, 0.3);
+            border-radius: 20px;
+            padding: 10px 22px;
+            font-size: 14px;
+            font-weight: 700;
+            color: #ffffff;
+            z-index: 40;
+            transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            pointer-events: none;
+        }
+
+        #game-toast.show {
+            transform: translateX(-50%) translateY(0);
+        }
+
+        /* Mini Radar / Mapa no canto */
+        #minimap-canvas {
+            display: none;
+        }
+
+        @media (max-width: 768px) {
+            #touch-controls {
+                display: block;
+            }
+            .hud-header {
+                padding: 0;
+            }
+            .hud-card {
+                padding: 6px 12px;
+            }
+            .stat-val {
+                font-size: 13px;
+            }
+            .instructions-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Canvas do Jogo 3D -->
+    <div id="game-container"></div>
+
+    <!-- HUD Arcade -->
+    <div id="hud-layer">
+        <!-- Topo: Informações do Jogo -->
+        <header class="hud-header">
+            <div class="hud-card">
+                <div class="stage-badge" id="hud-stage">FASE 1</div>
+                <div class="hud-stat">
+                    <span class="stat-label">PONTUAÇÃO</span>
+                    <span class="stat-val score" id="hud-score">000000</span>
+                </div>
+            </div>
+
+            <div class="hud-card">
+                <div class="hud-stat">
+                    <span class="stat-label">RECORDE</span>
+                    <span class="stat-val" id="hud-hiscore">020000</span>
+                </div>
+                <div class="hud-stat">
+                    <span class="stat-label">TEMPO</span>
+                    <span class="stat-val timer" id="hud-timer">200</span>
+                </div>
+                <div class="lives-box">
+                    <span class="chibi-heart">♥</span>
+                    <span class="stat-val" id="hud-lives">x3</span>
+                </div>
+            </div>
+
+            <!-- Dock de Power-ups Ativos -->
+            <div class="powerup-dock">
+                <div class="powerup-pill active" id="badge-bombs" title="Capacidade de Bombas">
+                    <span class="powerup-icon">💣</span>
+                    <span id="badge-bombs-val">1</span>
+                </div>
+                <div class="powerup-pill active" id="badge-flame" title="Alcance da Explosão">
+                    <span class="powerup-icon">🔥</span>
+                    <span id="badge-flame-val">1</span>
+                </div>
+                <div class="powerup-pill" id="badge-speed" title="Velocidade (Patins)">
+                    <span class="powerup-icon">⚡</span>
+                </div>
+                <div class="powerup-pill" id="badge-remote" title="Detonador Remoto">
+                    <span class="powerup-icon">💖</span>
+                </div>
+                <div class="powerup-pill" id="badge-bombpass" title="Passar por Bombas">
+                    <span class="powerup-icon">👟</span>
+                </div>
+                <div class="powerup-pill" id="badge-wallpass" title="Passar por Blocos">
+                    <span class="powerup-icon">👻</span>
+                </div>
+                <div class="powerup-pill" id="badge-flamepass" title="Colete Anti-Fogo">
+                    <span class="powerup-icon">🛡️</span>
+                </div>
+            </div>
+
+            <!-- Botões Rápidos: Câmera, Som, Pausa -->
+            <div class="hud-actions">
+                <button class="action-circle-btn" id="btn-cam-view" title="Mudar Câmera [C]">🎥</button>
+                <button class="action-circle-btn" id="btn-audio-toggle" title="Ligar/Desligar Áudio [M]">🔊</button>
+                <button class="action-circle-btn" id="btn-pause-toggle" title="Pausar Jogo [P]">⏸️</button>
+            </div>
+        </header>
+
+        <!-- Anunciador Central (READY, STAGE CLEAR, BONUS, TIME'S UP) -->
+        <div class="center-announcer" id="center-announcer">
+            <h1 class="announcer-title" id="announcer-main">READY!</h1>
+            <p class="announcer-sub" id="announcer-sub">DESTRUA TODOS OS MONSTROS</p>
+        </div>
+    </div>
+
+    <!-- Controles de Toque na Tela (Mobile & Tablet) -->
+    <div id="touch-controls">
+        <div class="touch-dpad">
+            <div class="dpad-btn dpad-up" id="touch-up">▲</div>
+            <div class="dpad-btn dpad-left" id="touch-left">◀</div>
+            <div class="dpad-btn dpad-right" id="touch-right">▶</div>
+            <div class="dpad-btn dpad-down" id="touch-down">▼</div>
+            <div class="dpad-center"></div>
+        </div>
+
+        <div class="touch-action-buttons">
+            <button class="touch-btn touch-btn-detonate" id="touch-detonate">
+                <span>⚡</span>
+                <span>DET</span>
+            </button>
+            <button class="touch-btn touch-btn-bomb" id="touch-bomb">
+                <span>💣</span>
+                <span>BOMBA</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Toast Informativo -->
+    <div id="game-toast">
+        <span id="toast-icon">✨</span>
+        <span id="toast-text">Novo Power-up Coletado!</span>
+    </div>
+
+    <!-- TELA INICIAL (MENU PRINCIPAL) -->
+    <div class="overlay-screen active" id="screen-start">
+        <div class="modal-card">
+            <h1 class="logo-title">BOMBERMAN<br><span style="font-size: 0.6em; color: #00f2fe;">CHIBI 3D</span></h1>
+            <p class="chibi-tagline">Uma reinterpretação moderna, colorida e vibrante do clássico de NES!</p>
+
+            <div class="instructions-grid">
+                <div class="inst-item"><span class="key-badge">WASD / Setas</span> Mover</div>
+                <div class="inst-item"><span class="key-badge">Espaço</span> Soltar Bomba</div>
+                <div class="inst-item"><span class="key-badge">B / E / X</span> Detonar Remoto</div>
+                <div class="inst-item"><span class="key-badge">C</span> Alternar Câmera 3D</div>
+                <div class="inst-item"><span class="key-badge">P</span> Pausar</div>
+                <div class="inst-item"><span class="key-badge">M</span> Ligar/Desligar Som</div>
+            </div>
+
+            <p style="font-size: 13px; color: #a0aec0; line-height: 1.5;">
+                Encontre o <strong>Portal de Saída</strong> e o <strong>Power-Up secreto</strong> sob os blocos de tijolo. Derrote todos os monstros para abrir o portal de saída para a próxima fase!
+            </p>
+
+            <button class="btn-modern" id="btn-start-game">
+                <span>🎮</span> COMEÇAR O JOGO
+            </button>
+        </div>
+    </div>
+
+    <!-- TELA DE PAUSA -->
+    <div class="overlay-screen" id="screen-pause">
+        <div class="modal-card">
+            <h1 class="logo-title" style="font-size: 26px;">JOGO PAUSADO</h1>
+            <p class="chibi-tagline">Respire fundo, planeje suas bombas!</p>
+            <button class="btn-modern" id="btn-resume-game">CONTINUAR</button>
+            <button class="btn-modern btn-secondary" id="btn-restart-game">REINICIAR FASE</button>
+        </div>
+    </div>
+
+    <!-- TELA DE VITÓRIA DE FASE (STAGE CLEAR) -->
+    <div class="overlay-screen" id="screen-clear">
+        <div class="modal-card">
+            <h1 class="logo-title" style="color: #2ecc71;">FASE CONCLUÍDA!</h1>
+            <p class="chibi-tagline" id="clear-stage-name">Parabéns! O portal foi cruzado com sucesso!</p>
+            <div style="background: rgba(0,0,0,0.3); padding: 16px; border-radius: 12px; font-family: 'Press Start 2P', monospace; font-size: 13px; display: flex; flex-direction: column; gap: 8px;">
+                <div style="color: #ffe600;">BÔNUS DE TEMPO: <span id="clear-bonus-time">+0</span></div>
+                <div style="color: #00f2fe;">PONTOS TOTAIS: <span id="clear-total-score">0</span></div>
+            </div>
+            <button class="btn-modern" id="btn-next-stage">PRÓXIMA FASE ➔</button>
+        </div>
+    </div>
+
+    <!-- TELA DE GAME OVER -->
+    <div class="overlay-screen" id="screen-gameover">
+        <div class="modal-card">
+            <h1 class="logo-title" style="color: #ff3838;">GAME OVER</h1>
+            <p class="chibi-tagline">Não desista! O mundo Chibi precisa de você!</p>
+            <div style="background: rgba(0,0,0,0.3); padding: 16px; border-radius: 12px; font-family: 'Press Start 2P', monospace; font-size: 12px; display: flex; flex-direction: column; gap: 8px;">
+                <div>FASE ALCANÇADA: <span id="gameover-stage" style="color: #ffe600;">1</span></div>
+                <div>PONTUAÇÃO FINAL: <span id="gameover-score" style="color: #00f2fe;">0</span></div>
+            </div>
+            <button class="btn-modern" id="btn-try-again">JOGAR NOVAMENTE</button>
+        </div>
+    </div>
+
+    <!-- ========================================================================= -->
+    <!-- SCRIPT PRINCIPAL DO JOGO (Three.js 3D, Procedural Chibi Rig, Tone.js) -->
+    <!-- ========================================================================= -->
+    <script>
+    (function() {
+        'use strict';
+
+        // =====================================================================
+        // 1. MOTOR DE ÁUDIO PROCEDURAL E TRILHA RETRÔ-MODERNA (TONE.JS)
+        // =====================================================================
+        const SoundEngine = {
+            initialized: false,
+            muted: false,
+            currentBgm: null,
+            synths: {},
+            bgmPart: null,
+            bgmLoopId: null,
+
+            async init() {
+                if (this.initialized) return;
+                try {
+                    await Tone.start();
+
+                    // Reverb moderno para ambiência espacial doce
+                    const mainReverb = new Tone.Reverb({ decay: 1.6, wet: 0.22 }).toDestination();
+
+                    // Lead Chibi-Synth (Vibrato Synth melódico e brilhante)
+                    this.synths.lead = new Tone.PolySynth(Tone.Synth, {
+                        oscillator: { type: 'triangle' },
+                        envelope: { attack: 0.015, decay: 0.15, sustain: 0.35, release: 0.4 }
+                    }).connect(mainReverb);
+                    this.synths.lead.volume.value = -10;
+
+                    // Arpejo / Pluck Chiptune animado
+                    this.synths.pluck = new Tone.PolySynth(Tone.Synth, {
+                        oscillator: { type: 'square' },
+                        envelope: { attack: 0.005, decay: 0.12, sustain: 0.1, release: 0.2 }
+                    }).connect(mainReverb);
+                    this.synths.pluck.volume.value = -12;
+
+                    // Bass FM moderno e encorpado
+                    this.synths.bass = new Tone.MonoSynth({
+                        oscillator: { type: 'sawtooth' },
+                        filter: { Q: 3, type: 'lowpass', rolloff: -24 },
+                        envelope: { attack: 0.01, decay: 0.25, sustain: 0.2, release: 0.2 },
+                        filterEnvelope: { attack: 0.01, decay: 0.2, sustain: 0.1, baseFrequency: 80, octaves: 3 }
+                    }).connect(mainReverb);
+                    this.synths.bass.volume.value = -7;
+
+                    // Sintetizadores de Efeitos Sonoros (SFX)
+                    // Explosão: Graves pesados + Ruído de fogo
+                    this.synths.explosionSub = new Tone.MembraneSynth({
+                        pitchDecay: 0.12,
+                        octaves: 6,
+                        oscillator: { type: 'sine' },
+                        envelope: { attack: 0.002, decay: 0.65, sustain: 0.01, release: 0.5 }
+                    }).connect(mainReverb);
+                    this.synths.explosionSub.volume.value = -2;
+
+                    this.synths.explosionNoise = new Tone.NoiseSynth({
+                        noise: { type: 'pink' },
+                        envelope: { attack: 0.005, decay: 0.45, sustain: 0 }
+                    }).connect(new Tone.Filter(2200, 'lowpass').connect(mainReverb));
+                    this.synths.explosionNoise.volume.value = -4;
+
+                    // Soltar Bomba (Pop elástico)
+                    this.synths.bombDrop = new Tone.MembraneSynth({
+                        pitchDecay: 0.04,
+                        octaves: 2,
+                        envelope: { attack: 0.002, decay: 0.12, sustain: 0 }
+                    }).toDestination();
+                    this.synths.bombDrop.volume.value = -6;
+
+                    // Coletar Power-up (Campanilha ascendente cristalina)
+                    this.synths.pickup = new Tone.PolySynth(Tone.Synth, {
+                        oscillator: { type: 'sine' },
+                        envelope: { attack: 0.005, decay: 0.25, sustain: 0.05, release: 0.4 }
+                    }).connect(mainReverb);
+                    this.synths.pickup.volume.value = -8;
+
+                    // Inimigo Derrotado (Pop fofo cômico)
+                    this.synths.enemySquish = new Tone.MembraneSynth({
+                        pitchDecay: 0.08,
+                        octaves: 4,
+                        envelope: { attack: 0.005, decay: 0.18, sustain: 0 }
+                    }).toDestination();
+                    this.synths.enemySquish.volume.value = -6;
+
+                    // Passo do Chibi
+                    this.synths.step = new Tone.MembraneSynth({
+                        pitchDecay: 0.01,
+                        octaves: 1,
+                        envelope: { attack: 0.001, decay: 0.04, sustain: 0 }
+                    }).toDestination();
+                    this.synths.step.volume.value = -24;
+
+                    // Alarme de Urgência
+                    this.synths.alarm = new Tone.PolySynth(Tone.Synth, {
+                        oscillator: { type: 'sawtooth' },
+                        envelope: { attack: 0.02, decay: 0.1, sustain: 0.2, release: 0.1 }
+                    }).toDestination();
+                    this.synths.alarm.volume.value = -10;
+
+                    this.initialized = true;
+                    this.setupBgmLoops();
+                } catch (e) {
+                    console.warn('Erro ao inicializar áudio:', e);
+                }
+            },
+
+            setupBgmLoops() {
+                // Trilha Reinterpretada do Bomberman NES clássico (Upbeat, vibrante e enérgica!)
+                Tone.Transport.bpm.value = 142;
+
+                // Sequência Melódica e Baixo
+                const melody = [
+                    // Frase A clássica
+                    { time: '0:0', note: 'C5', dur: '8n' },
+                    { time: '0:1', note: 'E5', dur: '8n' },
+                    { time: '0:2', note: 'G5', dur: '8n' },
+                    { time: '0:3', note: 'C6', dur: '8n' },
+                    { time: '1:0', note: 'B5', dur: '8n' },
+                    { time: '1:1', note: 'G5', dur: '8n' },
+                    { time: '1:2', note: 'A5', dur: '4n' },
+
+                    { time: '2:0', note: 'F5', dur: '8n' },
+                    { time: '2:1', note: 'A5', dur: '8n' },
+                    { time: '2:2', note: 'C6', dur: '8n' },
+                    { time: '2:3', note: 'E6', dur: '8n' },
+                    { time: '3:0', note: 'D6', dur: '4n' },
+                    { time: '3:2', note: 'G5', dur: '4n' },
+
+                    // Frase B
+                    { time: '4:0', note: 'E5', dur: '8n' },
+                    { time: '4:1', note: 'G5', dur: '8n' },
+                    { time: '4:2', note: 'C6', dur: '8n' },
+                    { time: '4:3', note: 'B5', dur: '8n' },
+                    { time: '5:0', note: 'A5', dur: '8n' },
+                    { time: '5:1', note: 'F5', dur: '8n' },
+                    { time: '5:2', note: 'G5', dur: '4n' },
+
+                    { time: '6:0', note: 'D5', dur: '8n' },
+                    { time: '6:1', note: 'F5', dur: '8n' },
+                    { time: '6:2', note: 'B5', dur: '8n' },
+                    { time: '6:3', note: 'A5', dur: '8n' },
+                    { time: '7:0', note: 'G5', dur: '4n' },
+                    { time: '7:2', note: 'C5', dur: '4n' }
+                ];
+
+                const bassLine = [
+                    { time: '0:0', note: 'C3', dur: '8n' },
+                    { time: '0:2', note: 'C3', dur: '8n' },
+                    { time: '1:0', note: 'E3', dur: '8n' },
+                    { time: '1:2', note: 'G3', dur: '8n' },
+                    { time: '2:0', note: 'F3', dur: '8n' },
+                    { time: '2:2', note: 'F3', dur: '8n' },
+                    { time: '3:0', note: 'G3', dur: '8n' },
+                    { time: '3:2', note: 'G2', dur: '8n' },
+
+                    { time: '4:0', note: 'A2', dur: '8n' },
+                    { time: '4:2', note: 'A2', dur: '8n' },
+                    { time: '5:0', note: 'F3', dur: '8n' },
+                    { time: '5:2', note: 'F3', dur: '8n' },
+                    { time: '6:0', note: 'G3', dur: '8n' },
+                    { time: '6:2', note: 'G3', dur: '8n' },
+                    { time: '7:0', note: 'C3', dur: '4n' },
+                    { time: '7:2', note: 'G3', dur: '4n' }
+                ];
+
+                const arpeggios = [
+                    { time: '0:0.5', note: 'G4' }, { time: '0:1.5', note: 'C5' },
+                    { time: '0:2.5', note: 'E5' }, { time: '0:3.5', note: 'G5' },
+                    { time: '1:0.5', note: 'G4' }, { time: '1:1.5', note: 'B4' },
+                    { time: '1:2.5', note: 'D5' }, { time: '1:3.5', note: 'G5' },
+                    { time: '2:0.5', note: 'A4' }, { time: '2:1.5', note: 'C5' },
+                    { time: '2:2.5', note: 'F5' }, { time: '2:3.5', note: 'A5' },
+                    { time: '3:0.5', note: 'G4' }, { time: '3:1.5', note: 'B4' },
+                    { time: '3:2.5', note: 'D5' }, { time: '3:3.5', note: 'F5' }
+                ];
+
+                this.mainMelodyPart = new Tone.Part((time, value) => {
+                    if (!this.muted && this.synths.lead) {
+                        this.synths.lead.triggerAttackRelease(value.note, value.dur, time);
+                    }
+                }, melody).start(0);
+                this.mainMelodyPart.loop = true;
+                this.mainMelodyPart.loopEnd = '8m';
+
+                this.mainBassPart = new Tone.Part((time, value) => {
+                    if (!this.muted && this.synths.bass) {
+                        this.synths.bass.triggerAttackRelease(value.note, value.dur, time);
+                    }
+                }, bassLine).start(0);
+                this.mainBassPart.loop = true;
+                this.mainBassPart.loopEnd = '8m';
+
+                this.mainArpPart = new Tone.Part((time, value) => {
+                    if (!this.muted && this.synths.pluck) {
+                        this.synths.pluck.triggerAttackRelease(value.note, '16n', time);
+                    }
+                }, arpeggios).start(0);
+                this.mainArpPart.loop = true;
+                this.mainArpPart.loopEnd = '4m';
+            },
+
+            startBgm() {
+                if (!this.initialized || this.muted) return;
+                try {
+                    Tone.Transport.stop();
+                    Tone.Transport.position = 0;
+                    Tone.Transport.start();
+                } catch (e) {}
+            },
+
+            stopBgm() {
+                try {
+                    Tone.Transport.stop();
+                } catch (e) {}
+            },
+
+            setTempo(bpm) {
+                if (this.initialized) {
+                    Tone.Transport.bpm.rampTo(bpm, 0.4);
+                }
+            },
+
+            playSfx(type) {
+                if (!this.initialized || this.muted) return;
+                const now = Tone.now();
+                try {
+                    switch (type) {
+                        case 'bomb_drop':
+                            this.synths.bombDrop.triggerAttackRelease('G2', '16n', now);
+                            break;
+
+                        case 'explosion':
+                            this.synths.explosionSub.triggerAttackRelease('C1', '8n', now);
+                            this.synths.explosionNoise.triggerAttackRelease('4n', now);
+                            break;
+
+                        case 'powerup':
+                            // Arpejo cintilante em C Maior
+                            ['C5', 'E5', 'G5', 'C6', 'E6'].forEach((n, i) => {
+                                this.synths.pickup.triggerAttackRelease(n, '16n', now + i * 0.045);
+                            });
+                            break;
+
+                        case 'enemy_defeat':
+                            this.synths.enemySquish.triggerAttackRelease('F4', '16n', now);
+                            this.synths.pickup.triggerAttackRelease('G5', '32n', now + 0.05);
+                            break;
+
+                        case 'player_hurt':
+                            // Glissando descendente triste
+                            this.synths.bass.triggerAttackRelease('F2', '8n', now);
+                            this.synths.lead.triggerAttackRelease('C4', '16n', now);
+                            this.synths.lead.triggerAttackRelease('B3', '16n', now + 0.1);
+                            this.synths.lead.triggerAttackRelease('G#3', '8n', now + 0.2);
+                            break;
+
+                        case 'step':
+                            this.synths.step.triggerAttackRelease('C2', '32n', now);
+                            break;
+
+                        case 'detonate':
+                            this.synths.pickup.triggerAttackRelease('E6', '32n', now);
+                            this.synths.pickup.triggerAttackRelease('A6', '32n', now + 0.06);
+                            break;
+
+                        case 'stage_start':
+                            // Fanfarra clássica de início
+                            ['C5', 'E5', 'G5', 'C6'].forEach((n, i) => {
+                                this.synths.lead.triggerAttackRelease(n, '8n', now + i * 0.1);
+                            });
+                            break;
+
+                        case 'stage_clear':
+                            // Fanfarra alegre triunfante
+                            ['G4', 'C5', 'E5', 'G5', 'C6', 'E6', 'G6'].forEach((n, i) => {
+                                this.synths.lead.triggerAttackRelease(n, '16n', now + i * 0.07);
+                            });
+                            break;
+
+                        case 'alarm':
+                            this.synths.alarm.triggerAttackRelease(['E5', 'G#5'], '16n', now);
+                            break;
+                    }
+                } catch (e) {}
+            },
+
+            toggleMute() {
+                this.muted = !this.muted;
+                if (this.muted) {
+                    this.stopBgm();
+                } else {
+                    this.startBgm();
+                }
+                return this.muted;
+            }
+        };
+
+        // =====================================================================
+        // 2. CONFIGURAÇÕES E ESTADO GLOBAL DO JOGO
+        // =====================================================================
+        const GRID_COLS = 31; // Dimensões clássicas autênticas do NES Bomberman!
+        const GRID_ROWS = 13;
+        const TILE_SIZE = 1.6; // Escala 3D por ladrilho
+
+        // Tipos de células na grade
+        const CELL_EMPTY = 0;
+        const CELL_HARD_WALL = 1; // Pilar indestrutível
+        const CELL_SOFT_BLOCK = 2; // Tijolo destrutível
+        const CELL_BOMB = 3;
+
+        // Tipos de Power-ups (Todos os clássicos do NES)
+        const POWERUP_BOMB_UP = 1;    // +1 Bomba simultânea
+        const POWERUP_FLAME_UP = 2;   // +1 Alcance de fogo
+        const POWERUP_SPEED_UP = 3;   // Patins: maior velocidade
+        const POWERUP_DETONATOR = 4;  // Coração: Detonação manual no botão
+        const POWERUP_BOMBPASS = 5;   // Andar por cima de bombas
+        const POWERUP_WALLPASS = 6;   // Andar por dentro de tijolos
+        const POWERUP_FLAMEPASS = 7;  // Colete: imune a explosões de bombas
+        const POWERUP_MYSTERY = 8;    // Estrela de invencibilidade temporária
+
+        // Tipos de Inimigos Clássicos do NES Bomberman com suas características
+        const ENEMY_TYPES = {
+            VALCOM: { name: 'Valcom', speed: 1.1, points: 100, canPassWalls: false, intel: 1, color: 0xff7b1c },
+            ONEAL: { name: "O'Neal", speed: 1.65, points: 200, canPassWalls: false, intel: 2, color: 0x1cb5ff },
+            DAHL: { name: 'Dahl', speed: 1.45, points: 400, canPassWalls: false, intel: 2, color: 0xeb3b5a },
+            MINVO: { name: 'Minvo', speed: 2.1, points: 800, canPassWalls: false, intel: 3, color: 0x20bf6b },
+            KONDORIA: { name: 'Kondoria', speed: 0.9, points: 1000, canPassWalls: true, intel: 2, color: 0x45aaf2 },
+            OVAPE: { name: 'Ovape', speed: 1.4, points: 2000, canPassWalls: true, intel: 3, color: 0xfd9644 },
+            PASS: { name: 'Pass', speed: 2.5, points: 4000, canPassWalls: false, intel: 4, color: 0xf7b731 },
+            PONTAN: { name: 'Pontan', speed: 2.8, points: 8000, canPassWalls: true, intel: 4, color: 0xff2d95 }
+        };
+
+        // Estado do Jogo
+        const GameState = {
+            stage: 1,
+            score: 0,
+            hiScore: 20000,
+            lives: 3,
+            timer: 200,
+            bonusStage: false,
+            isPaused: false,
+            isPlaying: false,
+            cameraMode: 0, // 0: Isometric Chibi, 1: Top-down, 2: Action Close
+            grid: [],
+            softBlockMeshes: {},
+            activeBombs: [],
+            activeExplosions: [],
+            activeEnemies: [],
+            activePowerups: [],
+            debrisParticles: [],
+            door: null,
+            doorRevealed: false,
+            doorUnlocked: false,
+            doorBombedPenalty: false,
+
+            // Upgrades do Jogador
+            playerUpgrades: {
+                maxBombs: 1,
+                flameRadius: 1,
+                speedMultiplier: 1.0,
+                hasDetonator: false,
+                hasBombPass: false,
+                hasWallPass: false,
+                hasFlamePass: false,
+                invincibleTimer: 0
+            }
+        };
+
+        // =====================================================================
+        // 3. TEXTURAS PROCEDURAIS VIA HTML5 CANVAS (Zero dependência de imagens externas!)
+        // =====================================================================
+        function createCheckerFloorTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+
+            // Fundo gradiente vibrante
+            const grad = ctx.createLinearGradient(0, 0, 512, 512);
+            grad.addColorStop(0, '#131b33');
+            grad.addColorStop(1, '#0c1022');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, 512, 512);
+
+            // Grade quadriculada estilizada Chibi
+            const tileSize = 64;
+            for (let y = 0; y < 512; y += tileSize) {
+                for (let x = 0; x < 512; x += tileSize) {
+                    const isEven = ((x / tileSize) + (y / tileSize)) % 2 === 0;
+                    ctx.fillStyle = isEven ? 'rgba(34, 48, 86, 0.45)' : 'rgba(20, 28, 52, 0.35)';
+                    ctx.fillRect(x + 2, y + 2, tileSize - 4, tileSize - 4);
+
+                    // Borda chanfrada iluminada
+                    ctx.strokeStyle = isEven ? 'rgba(0, 242, 254, 0.15)' : 'rgba(255, 46, 117, 0.1)';
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(x + 2, y + 2, tileSize - 4, tileSize - 4);
+
+                    // Ponto de luz no centro do piso
+                    ctx.fillStyle = isEven ? 'rgba(0, 242, 254, 0.1)' : 'rgba(255, 192, 0, 0.08)';
+                    ctx.beginPath();
+                    ctx.arc(x + tileSize / 2, y + tileSize / 2, 4, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+
+            const texture = new THREE.CanvasTexture(canvas);
+            texture.wrapS = THREE.RepeatWrapping;
+            texture.wrapT = THREE.RepeatWrapping;
+            texture.repeat.set(GRID_COLS / 4, GRID_ROWS / 4);
+            return texture;
+        }
+
+        function createPillarTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 256;
+            canvas.height = 256;
+            const ctx = canvas.getContext('2d');
+
+            // Gradiente metálico/pedra polida azulada
+            const g = ctx.createLinearGradient(0, 0, 256, 256);
+            g.addColorStop(0, '#4a6572');
+            g.addColorStop(0.5, '#344955');
+            g.addColorStop(1, '#232f34');
+            ctx.fillStyle = g;
+            ctx.fillRect(0, 0, 256, 256);
+
+            // Frisos geométricos neon dourado/ciano
+            ctx.strokeStyle = '#ffd152';
+            ctx.lineWidth = 6;
+            ctx.strokeRect(16, 16, 224, 224);
+
+            ctx.strokeStyle = '#00f2fe';
+            ctx.lineWidth = 4;
+            ctx.strokeRect(32, 32, 192, 192);
+
+            // Círculo central com emblema Chibi
+            ctx.fillStyle = '#f9aa33';
+            ctx.beginPath();
+            ctx.arc(128, 128, 48, 0, Math.PI * 2);
+            ctx.fill();
+
+            const texture = new THREE.CanvasTexture(canvas);
+            return texture;
+        }
+
+        function createBrickTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 256;
+            canvas.height = 256;
+            const ctx = canvas.getContext('2d');
+
+            // Fundo argamassa escura
+            ctx.fillStyle = '#7a2e1d';
+            ctx.fillRect(0, 0, 256, 256);
+
+            // Tijolos estilizados Chibi com relevo pastel brilhante
+            const rows = 4;
+            const cols = 2;
+            const h = 256 / rows;
+
+            for (let r = 0; r < rows; r++) {
+                const offset = (r % 2 === 0) ? 0 : 64;
+                for (let c = -1; c < cols + 1; c++) {
+                    const bx = c * 128 + offset;
+                    const by = r * h;
+
+                    // Gradiente de tijolo laranja/coral quente
+                    const bg = ctx.createLinearGradient(bx, by, bx, by + h);
+                    bg.addColorStop(0, '#ff7a45');
+                    bg.addColorStop(1, '#e64a19');
+                    ctx.fillStyle = bg;
+
+                    // Cantos arredondados nos tijolinhos
+                    ctx.beginPath();
+                    ctx.roundRect ? ctx.roundRect(bx + 4, by + 4, 120, h - 8, 8) : ctx.rect(bx + 4, by + 4, 120, h - 8);
+                    ctx.fill();
+
+                    // Brilho chanfrado superior
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+                    ctx.fillRect(bx + 10, by + 6, 108, 4);
+
+                    // Sombra inferior do tijolo
+                    ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
+                    ctx.fillRect(bx + 6, by + h - 8, 114, 4);
+                }
+            }
+
+            const texture = new THREE.CanvasTexture(canvas);
+            return texture;
+        }
+
+        function createPortalVortexTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 256;
+            canvas.height = 256;
+            const ctx = canvas.getContext('2d');
+
+            const g = ctx.createRadialGradient(128, 128, 10, 128, 128, 128);
+            g.addColorStop(0, '#ffffff');
+            g.addColorStop(0.3, '#00f2fe');
+            g.addColorStop(0.7, '#1d75f0');
+            g.addColorStop(1, '#0c1022');
+            ctx.fillStyle = g;
+            ctx.fillRect(0, 0, 256, 256);
+
+            // Espiral mística
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            for (let a = 0; a < Math.PI * 8; a += 0.1) {
+                const r = (a / (Math.PI * 8)) * 110;
+                const x = 128 + Math.cos(a) * r;
+                const y = 128 + Math.sin(a) * r;
+                if (a === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+
+            const texture = new THREE.CanvasTexture(canvas);
+            return texture;
+        }
+
+        // =====================================================================
+        // 4. CENA THREE.JS, ILUMINAÇÃO MODERNA E CÂMERA DINÂMICA
+        // =====================================================================
+        let scene, camera, renderer, clock;
+        let dirLight, ambientLight, pointLightFollow;
+        const container = document.getElementById('game-container');
+
+        function initGraphics() {
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x0c1224);
+            scene.fog = new THREE.FogExp2(0x0c1224, 0.016);
+
+            clock = new THREE.Clock();
+
+            // Câmera com ângulo isométrico moderno
+            camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(0, 22, 18);
+            camera.lookAt(0, 0, 0);
+
+            // Renderizador com ACES Filmic Tone Mapping e sombras suaves
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = 1.15;
+            container.appendChild(renderer.domElement);
+
+            // Iluminação vibrante e colorida estilo moderno
+            ambientLight = new THREE.AmbientLight(0xffffff, 0.72);
+            scene.add(ambientLight);
+
+            // Luz do Sol / Arena Direcional com Sombras
+            dirLight = new THREE.DirectionalLight(0xfff6e6, 1.2);
+            dirLight.position.set(16, 32, 22);
+            dirLight.castShadow = true;
+            dirLight.shadow.mapSize.width = 2048;
+            dirLight.shadow.mapSize.height = 2048;
+            dirLight.shadow.camera.near = 0.5;
+            dirLight.shadow.camera.far = 80;
+            const d = 30;
+            dirLight.shadow.camera.left = -d;
+            dirLight.shadow.camera.right = d;
+            dirLight.shadow.camera.top = d;
+            dirLight.shadow.camera.bottom = -d;
+            dirLight.shadow.bias = -0.0004;
+            scene.add(dirLight);
+
+            // Luz suave azul/magenta de preenchimento (Rim Light)
+            const fillLight = new THREE.DirectionalLight(0x00f2fe, 0.45);
+            fillLight.position.set(-20, 18, -16);
+            scene.add(fillLight);
+
+            // Luz de topo quente
+            const topGlow = new THREE.DirectionalLight(0xff2e75, 0.35);
+            topGlow.position.set(0, 24, -20);
+            scene.add(topGlow);
+
+            // Luz pontual dinâmica que segue o Chibi Bomberman
+            pointLightFollow = new THREE.PointLight(0xffe6aa, 1.2, 14);
+            pointLightFollow.position.set(0, 3, 0);
+            scene.add(pointLightFollow);
+
+            window.addEventListener('resize', onWindowResize);
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        // Conversão de Coordenadas de Grade (gx, gz) para Posição 3D no Mundo (wx, wz)
+        function gridToWorld(gx, gz) {
+            const wx = (gx - (GRID_COLS - 1) / 2) * TILE_SIZE;
+            const wz = (gz - (GRID_ROWS - 1) / 2) * TILE_SIZE;
+            return { x: wx, z: wz };
+        }
+
+        function worldToGrid(wx, wz) {
+            const gx = Math.round(wx / TILE_SIZE + (GRID_COLS - 1) / 2);
+            const gz = Math.round(wz / TILE_SIZE + (GRID_ROWS - 1) / 2);
+            return { gx: Math.max(0, Math.min(GRID_COLS - 1, gx)), gz: Math.max(0, Math.min(GRID_ROWS - 1, gz)) };
+        }
+
+        // =====================================================================
+        // 5. CRIAÇÃO DOS MODELOS 3D CHIBI (BOMBERMAN E 8 INIMIGOS CLÁSSICOS)
+        // =====================================================================
+
+        // Modelo Chibi do Bomberman
+        function createChibiBomberman() {
+            const root = new THREE.Group();
+
+            // Materiais PBR estilizados e lustrosos
+            const helmetMat = new THREE.MeshStandardMaterial({
+                color: 0xffffff,
+                roughness: 0.16,
+                metalness: 0.1,
+                bumpScale: 0.05
+            });
+
+            const faceMat = new THREE.MeshStandardMaterial({
+                color: 0xffdbb5,
+                roughness: 0.5
+            });
+
+            const visorMat = new THREE.MeshStandardMaterial({
+                color: 0xff2e75,
+                roughness: 0.2,
+                metalness: 0.2
+            });
+
+            const suitMat = new THREE.MeshStandardMaterial({
+                color: 0x1d75f0,
+                roughness: 0.35,
+                metalness: 0.1
+            });
+
+            const beltMat = new THREE.MeshStandardMaterial({
+                color: 0xffffff,
+                roughness: 0.3
+            });
+
+            const buckleMat = new THREE.MeshStandardMaterial({
+                color: 0xffd152,
+                metalness: 0.8,
+                roughness: 0.25
+            });
+
+            const pinkAccentsMat = new THREE.MeshStandardMaterial({
+                color: 0xff2e75,
+                roughness: 0.25,
+                metalness: 0.1
+            });
+
+            const eyeMat = new THREE.MeshBasicMaterial({ color: 0x111122 });
+            const eyeGlintMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+
+            // Pivô central do corpo para squash & stretch
+            const bodyPivot = new THREE.Group();
+            root.add(bodyPivot);
+
+            // --- CABEÇA CHIBI GIGANTE E EXPRESSIVA ---
+            const headGroup = new THREE.Group();
+            headGroup.position.y = 0.95;
+            bodyPivot.add(headGroup);
+
+            // Capacete branco esférico
+            const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.55, 24, 20), helmetMat);
+            helmet.scale.set(1.12, 1.0, 1.08);
+            helmet.castShadow = true;
+            headGroup.add(helmet);
+
+            // Borda do Visor frontal rosa clássico
+            const visorBorder = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.44, 0.48, 20), visorMat);
+            visorBorder.rotation.x = Math.PI / 2;
+            visorBorder.position.set(0, 0, 0.22);
+            visorBorder.scale.set(1.0, 0.82, 0.85);
+            headGroup.add(visorBorder);
+
+            // Placa da Face interna
+            const facePlate = new THREE.Mesh(new THREE.CylinderGeometry(0.39, 0.39, 0.49, 20), faceMat);
+            facePlate.rotation.x = Math.PI / 2;
+            facePlate.position.set(0, 0, 0.24);
+            facePlate.scale.set(0.96, 0.78, 0.82);
+            headGroup.add(facePlate);
+
+            // Olhos Chibi grandes e fofos (animáveis)
+            const leftEye = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.16, 0.04), eyeMat);
+            leftEye.position.set(-0.13, 0.04, 0.49);
+            const leftGlint = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.05, 0.02), eyeGlintMat);
+            leftGlint.position.set(-0.12, 0.08, 0.51);
+
+            const rightEye = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.16, 0.04), eyeMat);
+            rightEye.position.set(0.13, 0.04, 0.49);
+            const rightGlint = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.05, 0.02), eyeGlintMat);
+            rightGlint.position.set(0.14, 0.08, 0.51);
+
+            headGroup.add(leftEye, leftGlint, rightEye, rightGlint);
+
+            // Bochechas rosadas
+            const cheekMat = new THREE.MeshBasicMaterial({ color: 0xff8fa3 });
+            const leftCheek = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), cheekMat);
+            leftCheek.position.set(-0.25, -0.06, 0.44);
+            const rightCheek = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), cheekMat);
+            rightCheek.position.set(0.25, -0.06, 0.44);
+            headGroup.add(leftCheek, rightCheek);
+
+            // Pom-pom do topo do capacete com antena móvel
+            const antennaRod = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.18, 8), beltMat);
+            antennaRod.position.y = 0.56;
+            const pomPom = new THREE.Mesh(new THREE.SphereGeometry(0.13, 14, 12), pinkAccentsMat);
+            pomPom.position.y = 0.67;
+            pomPom.castShadow = true;
+            headGroup.add(antennaRod, pomPom);
+
+            // --- TRONCO E ROUPINHA AZUL ---
+            const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.28, 0.42, 16), suitMat);
+            torso.position.y = 0.44;
+            torso.castShadow = true;
+            bodyPivot.add(torso);
+
+            // Cinto e Fivela Dourada
+            const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.29, 0.09, 16), beltMat);
+            belt.position.y = 0.34;
+            const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.1, 0.06), buckleMat);
+            buckle.position.set(0, 0.34, 0.28);
+            bodyPivot.add(belt, buckle);
+
+            // --- BRAÇOS E LUVINHAS ROSAS ---
+            const leftArm = new THREE.Group();
+            leftArm.position.set(-0.34, 0.48, 0);
+            const lSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.18, 10), suitMat);
+            lSleeve.position.y = -0.09;
+            const lGlove = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 10), pinkAccentsMat);
+            lGlove.position.y = -0.22;
+            lGlove.castShadow = true;
+            leftArm.add(lSleeve, lGlove);
+            bodyPivot.add(leftArm);
+
+            const rightArm = new THREE.Group();
+            rightArm.position.set(0.34, 0.48, 0);
+            const rSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.18, 10), suitMat);
+            rSleeve.position.y = -0.09;
+            const rGlove = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 10), pinkAccentsMat);
+            rGlove.position.y = -0.22;
+            rGlove.castShadow = true;
+            rightArm.add(rSleeve, rGlove);
+            bodyPivot.add(rightArm);
+
+            // --- PERNAS E BOTINHAS ROSAS ---
+            const leftLeg = new THREE.Group();
+            leftLeg.position.set(-0.16, 0.26, 0);
+            const lPants = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.18, 10), suitMat);
+            lPants.position.y = -0.09;
+            const lBoot = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.16, 0.26), pinkAccentsMat);
+            lBoot.position.set(0, -0.19, 0.04);
+            lBoot.castShadow = true;
+            leftLeg.add(lPants, lBoot);
+            bodyPivot.add(leftLeg);
+
+            const rightLeg = new THREE.Group();
+            rightLeg.position.set(0.16, 0.26, 0);
+            const rPants = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.18, 10), suitMat);
+            rPants.position.y = -0.09;
+            const rBoot = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.16, 0.26), pinkAccentsMat);
+            rBoot.position.set(0, -0.19, 0.04);
+            rBoot.castShadow = true;
+            rightLeg.add(rPants, rBoot);
+            bodyPivot.add(rightLeg);
+
+            // Sombra falsa de contato no chão
+            const shadowGeo = new THREE.CircleGeometry(0.42, 16);
+            const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35 });
+            const groundShadow = new THREE.Mesh(shadowGeo, shadowMat);
+            groundShadow.rotation.x = -Math.PI / 2;
+            groundShadow.position.y = 0.02;
+            root.add(groundShadow);
+
+            return {
+                mesh: root,
+                bodyPivot,
+                headGroup,
+                pomPom,
+                leftArm,
+                rightArm,
+                leftLeg,
+                rightLeg,
+                groundShadow,
+                leftEye,
+                rightEye
+            };
+        }
+
+        // Criador dos 8 Modelos 3D de Inimigos Clássicos do NES
+        function createEnemyMesh(typeKey) {
+            const root = new THREE.Group();
+            const config = ENEMY_TYPES[typeKey] || ENEMY_TYPES.VALCOM;
+            const pivot = new THREE.Group();
+            root.add(pivot);
+
+            let rig = { root, pivot, typeKey };
+
+            const baseMat = new THREE.MeshStandardMaterial({
+                color: config.color,
+                roughness: 0.25,
+                metalness: 0.15
+            });
+
+            const eyeBlack = new THREE.MeshBasicMaterial({ color: 0x0a0c16 });
+            const eyeWhite = new THREE.MeshBasicMaterial({ color: 0xffffff });
+
+            switch (typeKey) {
+                case 'VALCOM': // Balão Laranja saltitante com laço
+                    const valcomBody = new THREE.Mesh(new THREE.SphereGeometry(0.48, 20, 18), baseMat);
+                    valcomBody.scale.set(1.05, 0.95, 1.05);
+                    valcomBody.position.y = 0.52;
+                    valcomBody.castShadow = true;
+                    pivot.add(valcomBody);
+
+                    // Olhinhos redondos
+                    const vEyeL = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), eyeBlack);
+                    vEyeL.position.set(-0.16, 0.58, 0.44);
+                    const vEyeR = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), eyeBlack);
+                    vEyeR.position.set(0.16, 0.58, 0.44);
+                    pivot.add(vEyeL, vEyeR);
+
+                    // Antena/Nó de balão em cima
+                    const vTie = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.15, 6), baseMat);
+                    vTie.position.y = 1.05;
+                    pivot.add(vTie);
+                    break;
+
+                case 'ONEAL': // Cebola Azul corredora com perninhas
+                    const onealBody = new THREE.Mesh(new THREE.ConeGeometry(0.44, 0.85, 18), baseMat);
+                    onealBody.position.y = 0.52;
+                    onealBody.castShadow = true;
+                    pivot.add(onealBody);
+
+                    // Olhos preocupados/focados
+                    const oEyeL = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.14, 0.04), eyeBlack);
+                    oEyeL.position.set(-0.12, 0.46, 0.32);
+                    const oEyeR = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.14, 0.04), eyeBlack);
+                    oEyeR.position.set(0.12, 0.46, 0.32);
+                    pivot.add(oEyeL, oEyeR);
+
+                    // Perninhas velozes
+                    const oFootL = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 8), baseMat);
+                    oFootL.position.set(-0.16, 0.1, 0);
+                    const oFootR = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 8), baseMat);
+                    oFootR.position.set(0.16, 0.1, 0);
+                    pivot.add(oFootL, oFootR);
+                    rig.feet = [oFootL, oFootR];
+                    break;
+
+                case 'DAHL': // Barrilzinho saltitante vermelho com mola
+                    const dahlBody = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.4, 0.65, 16), baseMat);
+                    dahlBody.position.y = 0.5;
+                    dahlBody.castShadow = true;
+                    pivot.add(dahlBody);
+
+                    // Olhos em fenda ninja
+                    const dEye = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.06, 0.04), eyeBlack);
+                    dEye.position.set(0, 0.54, 0.38);
+                    pivot.add(dEye);
+                    break;
+
+                case 'MINVO': // Ninja esférico verde com bandana e espinhos fofos
+                    const minvoBody = new THREE.Mesh(new THREE.SphereGeometry(0.46, 18, 16), baseMat);
+                    minvoBody.position.y = 0.52;
+                    minvoBody.castShadow = true;
+                    pivot.add(minvoBody);
+
+                    // Bandana com laço
+                    const bandMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+                    const bandana = new THREE.Mesh(new THREE.TorusGeometry(0.44, 0.06, 8, 20), bandMat);
+                    bandana.rotation.x = Math.PI / 2;
+                    bandana.position.y = 0.62;
+                    pivot.add(bandana);
+
+                    // Olhos ferozes
+                    const mEyeL = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.14, 0.05), eyeBlack);
+                    mEyeL.position.set(-0.15, 0.55, 0.42);
+                    const mEyeR = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.14, 0.05), eyeBlack);
+                    mEyeR.position.set(0.15, 0.55, 0.42);
+                    pivot.add(mEyeL, mEyeR);
+                    break;
+
+                case 'KONDORIA': // Fantasma translúcido azul que atravessa paredes
+                    const ghostMat = new THREE.MeshStandardMaterial({
+                        color: 0x45aaf2,
+                        transparent: true,
+                        opacity: 0.8,
+                        roughness: 0.15,
+                        emissive: 0x00f2fe,
+                        emissiveIntensity: 0.3
+                    });
+                    const doriaHead = new THREE.Mesh(new THREE.SphereGeometry(0.44, 16, 16), ghostMat);
+                    doriaHead.position.y = 0.62;
+                    pivot.add(doriaHead);
+
+                    // Saia ondulada de água-viva/fantasma
+                    const doriaSkirt = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.22, 0.4, 12, 1, true), ghostMat);
+                    doriaSkirt.position.y = 0.35;
+                    pivot.add(doriaSkirt);
+                    rig.skirt = doriaSkirt;
+                    break;
+
+                case 'OVAPE': // Chama espectral vermelha/laranja que atravessa paredes
+                    const flameMat = new THREE.MeshStandardMaterial({
+                        color: 0xfd9644,
+                        emissive: 0xff3838,
+                        emissiveIntensity: 0.6,
+                        roughness: 0.3
+                    });
+                    const ovapeBody = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.8, 16), flameMat);
+                    ovapeBody.rotation.x = Math.PI;
+                    ovapeBody.position.y = 0.56;
+                    pivot.add(ovapeBody);
+
+                    // Olhos incandescentes
+                    const oFlameEyeL = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), eyeWhite);
+                    oFlameEyeL.position.set(-0.14, 0.52, 0.34);
+                    const oFlameEyeR = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), eyeWhite);
+                    oFlameEyeR.position.set(0.14, 0.52, 0.34);
+                    pivot.add(oFlameEyeL, oFlameEyeR);
+                    break;
+
+                case 'PASS': // Máscara dourada robótica veloz com anéis orbitais
+                    const maskMat = new THREE.MeshStandardMaterial({
+                        color: 0xf7b731,
+                        metalness: 0.8,
+                        roughness: 0.2
+                    });
+                    const passBody = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.68, 0.2), maskMat);
+                    passBody.position.y = 0.55;
+                    passBody.castShadow = true;
+                    pivot.add(passBody);
+
+                    // Anel orbital de rotação
+                    const ringMat = new THREE.MeshBasicMaterial({ color: 0x00f2fe, wireframe: true });
+                    const orbitRing = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.04, 8, 16), ringMat);
+                    orbitRing.position.y = 0.55;
+                    pivot.add(orbitRing);
+                    rig.orbitRing = orbitRing;
+                    break;
+
+                case 'PONTAN': // Orbe espinhosa de discoteca magenta super veloz
+                    const pontanMat = new THREE.MeshStandardMaterial({
+                        color: 0xff2d95,
+                        emissive: 0xff0066,
+                        emissiveIntensity: 0.7,
+                        roughness: 0.1
+                    });
+                    const pontanBody = new THREE.Mesh(new THREE.DodecahedronGeometry(0.46), pontanMat);
+                    pontanBody.position.y = 0.55;
+                    pivot.add(pontanBody);
+                    rig.spinner = pontanBody;
+                    break;
+            }
+
+            // Sombra no chão
+            const shadow = new THREE.Mesh(
+                new THREE.CircleGeometry(0.4, 12),
+                new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.3 })
+            );
+            shadow.rotation.x = -Math.PI / 2;
+            shadow.position.y = 0.02;
+            root.add(shadow);
+
+            return rig;
+        }
+
+        // Modelo 3D da Bomba Clássica Reestilizada
+        function createBombMesh() {
+            const root = new THREE.Group();
+
+            // Esfera lustrosa negra/índigo
+            const bombMat = new THREE.MeshStandardMaterial({
+                color: 0x141624,
+                roughness: 0.15,
+                metalness: 0.4
+            });
+
+            const bombBody = new THREE.Mesh(new THREE.SphereGeometry(0.42, 20, 18), bombMat);
+            bombBody.position.y = 0.42;
+            bombBody.castShadow = true;
+            root.add(bombBody);
+
+            // Bocal de metal dourado
+            const collarMat = new THREE.MeshStandardMaterial({
+                color: 0xffd152,
+                metalness: 0.85,
+                roughness: 0.2
+            });
+            const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.1, 14), collarMat);
+            collar.position.y = 0.82;
+            root.add(collar);
+
+            // Pavio aceso
+            const fuseMat = new THREE.MeshBasicMaterial({ color: 0xd2b48c });
+            const fuse = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.18, 8), fuseMat);
+            fuse.position.set(0.04, 0.94, 0);
+            fuse.rotation.z = -0.3;
+            root.add(fuse);
+
+            // Faísca cintilante de fogo no topo do pavio
+            const sparkMat = new THREE.MeshBasicMaterial({ color: 0xffe600 });
+            const spark = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 8), sparkMat);
+            spark.position.set(0.09, 1.04, 0);
+            root.add(spark);
+
+            // Luz suave pulsante da faísca da bomba
+            const sparkLight = new THREE.PointLight(0xff6b35, 1.2, 5);
+            sparkLight.position.set(0.09, 1.04, 0);
+            root.add(sparkLight);
+
+            // Sombra
+            const shadow = new THREE.Mesh(
+                new THREE.CircleGeometry(0.38, 14),
+                new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.4 })
+            );
+            shadow.rotation.x = -Math.PI / 2;
+            shadow.position.y = 0.02;
+            root.add(shadow);
+
+            return { root, bombBody, spark, sparkLight };
+        }
+
+        // Modelo 3D dos Power-ups Holográficos Flutuantes
+        function createPowerupMesh(type) {
+            const root = new THREE.Group();
+
+            let color = 0xffe600;
+            let iconText = '★';
+
+            switch (type) {
+                case POWERUP_BOMB_UP: color = 0x1d75f0; iconText = '💣'; break;
+                case POWERUP_FLAME_UP: color = 0xff6b35; iconText = '🔥'; break;
+                case POWERUP_SPEED_UP: color = 0x00f2fe; iconText = '⚡'; break;
+                case POWERUP_DETONATOR: color = 0xff2e75; iconText = '💖'; break;
+                case POWERUP_BOMBPASS: color = 0x2ecc71; iconText = '👟'; break;
+                case POWERUP_WALLPASS: color = 0x9b59b6; iconText = '👻'; break;
+                case POWERUP_FLAMEPASS: color = 0xe67e22; iconText = '🛡️'; break;
+                case POWERUP_MYSTERY: color = 0xf1c40f; iconText = '👑'; break;
+            }
+
+            // Cristaloide cúbico giratório
+            const crystalMat = new THREE.MeshStandardMaterial({
+                color: color,
+                emissive: color,
+                emissiveIntensity: 0.5,
+                metalness: 0.2,
+                roughness: 0.1,
+                transparent: true,
+                opacity: 0.9
+            });
+
+            const crystal = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.48, 0.48), crystalMat);
+            crystal.rotation.set(0.4, 0.4, 0);
+            crystal.position.y = 0.5;
+            root.add(crystal);
+
+            // Halo anelar luminoso no chão
+            const ringGeo = new THREE.RingGeometry(0.35, 0.45, 24);
+            const ringMat = new THREE.MeshBasicMaterial({ color: color, side: THREE.DoubleSide, transparent: true, opacity: 0.7 });
+            const ring = new THREE.Mesh(ringGeo, ringMat);
+            ring.rotation.x = -Math.PI / 2;
+            ring.position.y = 0.04;
+            root.add(ring);
+
+            // Feixe de luz vertical discreto
+            const beamGeo = new THREE.CylinderGeometry(0.08, 0.25, 1.6, 12, 1, true);
+            const beamMat = new THREE.MeshBasicMaterial({ color: color, transparent: true, opacity: 0.25, side: THREE.DoubleSide });
+            const beam = new THREE.Mesh(beamGeo, beamMat);
+            beam.position.y = 0.8;
+            root.add(beam);
+
+            return { root, crystal, ring, type };
+        }
+
+        // Modelo 3D da Porta de Saída Secreta
+        function createExitDoorMesh() {
+            const root = new THREE.Group();
+
+            // Portal de Pedra / Metal com Arco
+            const stoneMat = new THREE.MeshStandardMaterial({
+                color: 0x2c3e50,
+                metalness: 0.6,
+                roughness: 0.3
+            });
+
+            // Pilares do arco
+            const pL = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1.2, 0.3), stoneMat);
+            pL.position.set(-0.45, 0.6, 0);
+            const pR = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1.2, 0.3), stoneMat);
+            pR.position.set(0.45, 0.6, 0);
+            const topArch = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.22, 0.35), stoneMat);
+            topArch.position.set(0, 1.25, 0);
+            root.add(pL, pR, topArch);
+
+            // Vórtice de Energia no centro da porta
+            const vortexMat = new THREE.MeshBasicMaterial({
+                map: createPortalVortexTexture(),
+                side: THREE.DoubleSide,
+                transparent: true,
+                opacity: 0.85
+            });
+            const vortex = new THREE.Mesh(new THREE.PlaneGeometry(0.75, 1.1), vortexMat);
+            vortex.position.set(0, 0.6, 0.02);
+            root.add(vortex);
+
+            // Luz suave do portal
+            const doorLight = new THREE.PointLight(0x00f2fe, 1.5, 6);
+            doorLight.position.set(0, 0.8, 0.4);
+            root.add(doorLight);
+
+            return { root, vortex, doorLight };
+        }
+
+        // =====================================================================
+        // 6. CONSTRUÇÃO DO MAPA, BLOCOS E PILARES
+        // =====================================================================
+        let floorMesh, hardPillarsGroup, softBlocksGroup;
+        const brickSharedMat = new THREE.MeshStandardMaterial({
+            map: createBrickTexture(),
+            roughness: 0.35,
+            metalness: 0.1
+        });
+        const pillarSharedMat = new THREE.MeshStandardMaterial({
+            map: createPillarTexture(),
+            roughness: 0.25,
+            metalness: 0.3
+        });
+
+        function buildArenaEnvironment() {
+            // Chão da Arena
+            const floorGeo = new THREE.PlaneGeometry(GRID_COLS * TILE_SIZE + 8, GRID_ROWS * TILE_SIZE + 8);
+            const floorMat = new THREE.MeshStandardMaterial({
+                map: createCheckerFloorTexture(),
+                roughness: 0.45,
+                metalness: 0.2
+            });
+            floorMesh = new THREE.Mesh(floorGeo, floorMat);
+            floorMesh.rotation.x = -Math.PI / 2;
+            floorMesh.receiveShadow = true;
+            scene.add(floorMesh);
+
+            // Bordas externas da arena (Muralha protetora estilizada)
+            const wallH = 1.4;
+            const arenaW = GRID_COLS * TILE_SIZE;
+            const arenaD = GRID_ROWS * TILE_SIZE;
+
+            const wallMat = new THREE.MeshStandardMaterial({
+                color: 0x161d33,
+                roughness: 0.3,
+                metalness: 0.4
+            });
+
+            // Parede Norte, Sul, Leste, Oeste
+            const wallN = new THREE.Mesh(new THREE.BoxGeometry(arenaW + 2, wallH, 1.2), wallMat);
+            wallN.position.set(0, wallH / 2, -(arenaD / 2) - 0.6);
+            const wallS = new THREE.Mesh(new THREE.BoxGeometry(arenaW + 2, wallH, 1.2), wallMat);
+            wallS.position.set(0, wallH / 2, (arenaD / 2) + 0.6);
+            const wallW = new THREE.Mesh(new THREE.BoxGeometry(1.2, wallH, arenaD + 2.4), wallMat);
+            wallW.position.set(-(arenaW / 2) - 0.6, wallH / 2, 0);
+            const wallE = new THREE.Mesh(new THREE.BoxGeometry(1.2, wallH, arenaD + 2.4), wallMat);
+            wallE.position.set((arenaW / 2) + 0.6, wallH / 2, 0);
+
+            [wallN, wallS, wallW, wallE].forEach(w => {
+                w.castShadow = true;
+                w.receiveShadow = true;
+                scene.add(w);
+            });
+
+            // Grupo de Pilares Indestrutíveis (Hard Blocks clássicos)
+            hardPillarsGroup = new THREE.Group();
+            scene.add(hardPillarsGroup);
+
+            // Grupo de Blocos Macios Destrutíveis (Soft Bricks)
+            softBlocksGroup = new THREE.Group();
+            scene.add(softBlocksGroup);
+        }
+
+        // Geração da Grade de Fase
+        function setupStageGrid(stageNum) {
+            // Limpa entidades anteriores
+            clearStageEntities();
+
+            // Matriz vazia
+            GameState.grid = [];
+            for (let z = 0; z < GRID_ROWS; z++) {
+                GameState.grid[z] = new Array(GRID_COLS).fill(CELL_EMPTY);
+            }
+
+            // 1. Pilares Sólidos Clássicos:
+            // Toda coordenada par (x % 2 === 0 && z % 2 === 0) no interior é um pilar indestrutível!
+            for (let z = 1; z < GRID_ROWS - 1; z++) {
+                for (let x = 1; x < GRID_COLS - 1; x++) {
+                    if (x % 2 === 0 && z % 2 === 0) {
+                        GameState.grid[z][x] = CELL_HARD_WALL;
+                        const pos = gridToWorld(x, z);
+
+                        const pillar = new THREE.Mesh(
+                            new THREE.BoxGeometry(TILE_SIZE * 0.94, 1.2, TILE_SIZE * 0.94),
+                            pillarSharedMat
+                        );
+                        pillar.position.set(pos.x, 0.6, pos.z);
+                        pillar.castShadow = true;
+                        pillar.receiveShadow = true;
+                        hardPillarsGroup.add(pillar);
+                    }
+                }
+            }
+
+            // 2. Coordenadas reservadas para o spawn seguro do jogador: (1,1), (2,1), (1,2)
+            const safeCells = new Set(['1,1', '2,1', '1,2']);
+
+            // 3. Distribuição de Blocos Macios (Soft Blocks)
+            // Em média 50 a 65 blocos destrutíveis
+            const candidates = [];
+            for (let z = 1; z < GRID_ROWS - 1; z++) {
+                for (let x = 1; x < GRID_COLS - 1; x++) {
+                    const key = `${x},${z}`;
+                    if (GameState.grid[z][x] === CELL_EMPTY && !safeCells.has(key)) {
+                        candidates.push({ x, z });
+                    }
+                }
+            }
+
+            // Embaralha candidatos
+            for (let i = candidates.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
+            }
+
+            const softBlockCount = Math.min(candidates.length, 54 + Math.min(stageNum * 2, 24));
+            const selectedBlocks = candidates.slice(0, softBlockCount);
+
+            // Esconde o Portal de Saída sob um dos blocos macios aleatórios
+            const doorIndex = Math.floor(Math.random() * selectedBlocks.length);
+            const doorPos = selectedBlocks[doorIndex];
+
+            // Esconde o Power-up da fase sob outro bloco macio
+            let powerupIndex = Math.floor(Math.random() * selectedBlocks.length);
+            while (powerupIndex === doorIndex && selectedBlocks.length > 1) {
+                powerupIndex = Math.floor(Math.random() * selectedBlocks.length);
+            }
+            const powerupPos = selectedBlocks[powerupIndex];
+
+            // Determina qual item vem nesta fase (conforme progressão do NES)
+            let stagePowerupType = POWERUP_FLAME_UP;
+            if (stageNum === 1) stagePowerupType = POWERUP_FLAME_UP;
+            else if (stageNum === 2) stagePowerupType = POWERUP_BOMB_UP;
+            else if (stageNum === 3) stagePowerupType = POWERUP_DETONATOR;
+            else if (stageNum === 4) stagePowerupType = POWERUP_SPEED_UP;
+            else if (stageNum === 5) stagePowerupType = POWERUP_MYSTERY; // Fase Bônus
+            else if (stageNum === 6) stagePowerupType = POWERUP_BOMBPASS;
+            else if (stageNum === 7) stagePowerupType = POWERUP_WALLPASS;
+            else if (stageNum === 8) stagePowerupType = POWERUP_FLAMEPASS;
+            else {
+                // Rotação balanceada
+                const pool = [POWERUP_BOMB_UP, POWERUP_FLAME_UP, POWERUP_SPEED_UP, POWERUP_DETONATOR, POWERUP_FLAMEPASS];
+                stagePowerupType = pool[stageNum % pool.length];
+            }
+
+            // Instancia os Blocos Destrutíveis
+            selectedBlocks.forEach((b, idx) => {
+                GameState.grid[b.z][b.x] = CELL_SOFT_BLOCK;
+                const pos = gridToWorld(b.x, b.z);
+
+                const blockMesh = new THREE.Mesh(
+                    new THREE.BoxGeometry(TILE_SIZE * 0.94, 1.15, TILE_SIZE * 0.94),
+                    brickSharedMat
+                );
+                blockMesh.position.set(pos.x, 0.58, pos.z);
+                blockMesh.castShadow = true;
+                blockMesh.receiveShadow = true;
+                softBlocksGroup.add(blockMesh);
+
+                const key = `${b.x},${b.z}`;
+                GameState.softBlockMeshes[key] = {
+                    mesh: blockMesh,
+                    hasDoor: (idx === doorIndex),
+                    hasPowerup: (idx === powerupIndex),
+                    powerupType: stagePowerupType,
+                    gx: b.x,
+                    gz: b.z
+                };
+            });
+
+            // 4. Criação do Modelo da Porta de Saída Secreta (fica invisível/escondida até o tijolo explodir)
+            const door3D = createExitDoorMesh();
+            const dWorld = gridToWorld(doorPos.x, doorPos.z);
+            door3D.root.position.set(dWorld.x, 0, dWorld.z);
+            door3D.root.visible = false;
+            scene.add(door3D.root);
+
+            GameState.door = {
+                meshRig: door3D,
+                gx: doorPos.x,
+                gz: doorPos.z,
+                worldX: dWorld.x,
+                worldZ: dWorld.z
+            };
+            GameState.doorRevealed = false;
+            GameState.doorUnlocked = false;
+            GameState.doorBombedPenalty = false;
+
+            // 5. Spawn dos Inimigos da Fase conforme a autêntica progressão clássica
+            spawnEnemiesForStage(stageNum, candidates.slice(softBlockCount));
+        }
+
+        function clearStageEntities() {
+            // Remove pilares e blocos
+            while (hardPillarsGroup.children.length > 0) {
+                hardPillarsGroup.remove(hardPillarsGroup.children[0]);
+            }
+            while (softBlocksGroup.children.length > 0) {
+                softBlocksGroup.remove(softBlocksGroup.children[0]);
+            }
+            GameState.softBlockMeshes = {};
+
+            // Remove bombas
+            GameState.activeBombs.forEach(b => scene.remove(b.meshRig.root));
+            GameState.activeBombs = [];
+
+            // Remove explosões
+            GameState.activeExplosions.forEach(exp => {
+                exp.tiles.forEach(t => scene.remove(t.mesh));
+                if (exp.light) scene.remove(exp.light);
+            });
+            GameState.activeExplosions = [];
+
+            // Remove inimigos
+            GameState.activeEnemies.forEach(e => scene.remove(e.rig.root));
+            GameState.activeEnemies = [];
+
+            // Remove power-ups no chão
+            GameState.activePowerups.forEach(p => scene.remove(p.meshRig.root));
+            GameState.activePowerups = [];
+
+            // Remove porta
+            if (GameState.door && GameState.door.meshRig) {
+                scene.remove(GameState.door.meshRig.root);
+                GameState.door = null;
+            }
+
+            // Remove detritos de física
+            GameState.debrisParticles.forEach(d => scene.remove(d.mesh));
+            GameState.debrisParticles = [];
+        }
+
+        // =====================================================================
+        // 7. SPAWN E INTELIGÊNCIA ARTIFICIAL DOS INIMIGOS
+        // =====================================================================
+        function spawnEnemiesForStage(stageNum, freeCells) {
+            // Tabela autêntica de composição de inimigos do clássico NES Bomberman
+            const roster = [];
+
+            if (stageNum === 1) {
+                // Fase 1: 6 Valcoms
+                for (let i = 0; i < 6; i++) roster.push('VALCOM');
+            } else if (stageNum === 2) {
+                // Fase 2: 3 Valcoms, 3 O'Neals
+                for (let i = 0; i < 3; i++) roster.push('VALCOM');
+                for (let i = 0; i < 3; i++) roster.push('ONEAL');
+            } else if (stageNum === 3) {
+                // Fase 3: 2 Valcoms, 2 O'Neals, 2 Dahls
+                for (let i = 0; i < 2; i++) roster.push('VALCOM');
+                for (let i = 0; i < 2; i++) roster.push('ONEAL');
+                for (let i = 0; i < 2; i++) roster.push('DAHL');
+            } else if (stageNum === 4) {
+                // Fase 4: 1 Valcom, 1 O'Neal, 2 Dahls, 2 Minvos
+                roster.push('VALCOM', 'ONEAL');
+                for (let i = 0; i < 2; i++) roster.push('DAHL');
+                for (let i = 0; i < 2; i++) roster.push('MINVO');
+            } else if (stageNum === 5) {
+                // FASE BÔNUS 1: Horda de Valcoms inofensivos para pontuação máxima!
+                GameState.bonusStage = true;
+                for (let i = 0; i < 14; i++) roster.push('VALCOM');
+            } else if (stageNum === 6) {
+                roster.push('VALCOM', 'DAHL', 'DAHL', 'MINVO', 'MINVO', 'KONDORIA');
+            } else if (stageNum === 7) {
+                roster.push('DAHL', 'DAHL', 'MINVO', 'MINVO', 'KONDORIA', 'OVAPE');
+            } else if (stageNum >= 8) {
+                // Fases avançadas: introduz Pass e Pontan
+                const pool = ['ONEAL', 'DAHL', 'MINVO', 'KONDORIA', 'OVAPE', 'PASS'];
+                const count = Math.min(6 + Math.floor(stageNum / 3), 10);
+                for (let i = 0; i < count; i++) {
+                    roster.push(pool[Math.floor(Math.random() * pool.length)]);
+                }
+            }
+
+            // Spawna cada inimigo longe da área inicial (1,1)
+            let spawnIndex = 0;
+            roster.forEach(typeKey => {
+                const cell = freeCells[spawnIndex % freeCells.length] || { x: GRID_COLS - 3, z: GRID_ROWS - 3 };
+                spawnIndex++;
+
+                const rig = createEnemyMesh(typeKey);
+                const wPos = gridToWorld(cell.x, cell.z);
+                rig.root.position.set(wPos.x, 0, wPos.z);
+                scene.add(rig.root);
+
+                const config = ENEMY_TYPES[typeKey];
+                GameState.activeEnemies.push({
+                    typeKey,
+                    config,
+                    rig,
+                    x: wPos.x,
+                    z: wPos.z,
+                    gx: cell.x,
+                    gz: cell.z,
+                    dirX: 0,
+                    dirZ: 1,
+                    changeDirTimer: 0,
+                    isAlive: true,
+                    hopAnimPhase: Math.random() * Math.PI * 2
+                });
+            });
+        }
+
+        // =====================================================================
+        // 8. CHIBI BOMBERMAN: CONTROLE, FÍSICA E ANIMAÇÕES
+        // =====================================================================
+        let playerRig;
+        const Player = {
+            x: 0,
+            z: 0,
+            gx: 1,
+            gz: 1,
+            targetDirX: 0,
+            targetDirZ: 0,
+            currentAngle: 0,
+            targetAngle: 0,
+            speed: 4.8, // Velocidade base moderna
+            isMoving: false,
+            isDead: false,
+            animTimer: 0,
+            walkCycle: 0,
+            pomPomSpring: 0,
+            stepSoundTimer: 0,
+
+            init() {
+                playerRig = createChibiBomberman();
+                scene.add(playerRig.mesh);
+                this.resetToSpawn();
+            },
+
+            resetToSpawn() {
+                this.gx = 1;
+                this.gz = 1;
+                const pos = gridToWorld(1, 1);
+                this.x = pos.x;
+                this.z = pos.z;
+                this.targetDirX = 0;
+                this.targetDirZ = 0;
+                this.currentAngle = 0;
+                this.targetAngle = 0;
+                this.isDead = false;
+                this.isMoving = false;
+                playerRig.mesh.position.set(this.x, 0, this.z);
+                playerRig.mesh.rotation.y = 0;
+                playerRig.bodyPivot.rotation.set(0, 0, 0);
+                playerRig.mesh.visible = true;
+            },
+
+            update(dt) {
+                if (this.isDead) {
+                    this.updateDeathAnimation(dt);
+                    return;
+                }
+
+                // Efeito de invencibilidade temporária (piscar colorido)
+                if (GameState.playerUpgrades.invincibleTimer > 0) {
+                    GameState.playerUpgrades.invincibleTimer -= dt;
+                    playerRig.mesh.visible = Math.floor(clock.getElapsedTime() * 14) % 2 === 0;
+                } else {
+                    playerRig.mesh.visible = true;
+                }
+
+                // Leitura de Entrada (Teclado, Toque ou Gamepad)
+                let inputX = 0;
+                let inputZ = 0;
+
+                if (Keys['KeyW'] || Keys['ArrowUp'] || TouchInput.up) inputZ -= 1;
+                if (Keys['KeyS'] || Keys['ArrowDown'] || TouchInput.down) inputZ += 1;
+                if (Keys['KeyA'] || Keys['ArrowLeft'] || TouchInput.left) inputX -= 1;
+                if (Keys['KeyD'] || Keys['ArrowRight'] || TouchInput.right) inputX += 1;
+
+                // Suporte a Gamepad USB / Bluetooth
+                const gp = navigator.getGamepads ? navigator.getGamepads()[0] : null;
+                if (gp) {
+                    if (Math.abs(gp.axes[0]) > 0.25) inputX = Math.sign(gp.axes[0]);
+                    if (Math.abs(gp.axes[1]) > 0.25) inputZ = Math.sign(gp.axes[1]);
+                    // Botão A / X para bomba
+                    if (gp.buttons[0]?.pressed || gp.buttons[2]?.pressed) tryPlaceBomb();
+                    // Botão B para detonador
+                    if (gp.buttons[1]?.pressed || gp.buttons[3]?.pressed) tryDetonateRemote();
+                }
+
+                // Normalização diagonal
+                if (inputX !== 0 && inputZ !== 0) {
+                    // Prioriza o eixo de maior intenção para manter o movimento suave na grade
+                    inputX *= 0.707;
+                    inputZ *= 0.707;
+                }
+
+                this.isMoving = (inputX !== 0 || inputZ !== 0);
+
+                if (this.isMoving) {
+                    const currentSpeed = this.speed * GameState.playerUpgrades.speedMultiplier;
+                    const nextX = this.x + inputX * currentSpeed * dt;
+                    const nextZ = this.z + inputZ * currentSpeed * dt;
+
+                    // Deslizamento de cantos inteligente (Corner Sliding clássico de Bomberman)
+                    this.moveWithCollision(nextX, nextZ, inputX, inputZ);
+
+                    // Orientação suave do modelo Chibi
+                    this.targetAngle = Math.atan2(inputX, inputZ);
+
+                    // Passinhos fofos
+                    this.stepSoundTimer += dt;
+                    if (this.stepSoundTimer > 0.22) {
+                        this.stepSoundTimer = 0;
+                        SoundEngine.playSfx('step');
+                    }
+                }
+
+                // Rotação slerp suave do personagem
+                const angleDiff = Math.atan2(Math.sin(this.targetAngle - this.currentAngle), Math.cos(this.targetAngle - this.currentAngle));
+                this.currentAngle += angleDiff * Math.min(dt * 14, 1.0);
+                playerRig.mesh.rotation.y = this.currentAngle;
+
+                // Atualiza posição do modelo 3D
+                playerRig.mesh.position.set(this.x, 0, this.z);
+
+                // Acompanhamento da luz suave no Chibi
+                pointLightFollow.position.set(this.x, 3.2, this.z + 1);
+
+                // Atualiza a coordenada na grade do jogador
+                const gCoords = worldToGrid(this.x, this.z);
+                this.gx = gCoords.gx;
+                this.gz = gCoords.gz;
+
+                // Animações Chibi (caminhar, waddle, balanço do pom-pom)
+                this.animateChibi(dt);
+
+                // Checagem de colisão com Power-ups no chão
+                this.checkPowerupPickup();
+
+                // Checagem de colisão com a Porta de Saída Aberta
+                this.checkDoorCrossing();
+            },
+
+            // Sistema de Colisão Robusto com Suavização de Cantos (Corner Sliding)
+            moveWithCollision(targetX, targetZ, dirX, dirZ) {
+                const radius = 0.38; // Raio de colisão do Chibi
+
+                // Tenta mover no eixo X
+                if (this.canOccupyPosition(targetX, this.z, radius, dirX, 0)) {
+                    this.x = targetX;
+                } else if (dirZ === 0) {
+                    // Deslizamento automático em cantos ao bater de frente
+                    const g = worldToGrid(this.x, this.z);
+                    const centerPos = gridToWorld(g.gx, g.gz);
+                    const diffZ = centerPos.z - this.z;
+                    if (Math.abs(diffZ) > 0.05) {
+                        this.z += Math.sign(diffZ) * 2.5 * THREE.MathUtils.clamp(Math.abs(diffZ), 0.01, 0.06);
+                    }
+                }
+
+                // Tenta mover no eixo Z
+                if (this.canOccupyPosition(this.x, targetZ, radius, 0, dirZ)) {
+                    this.z = targetZ;
+                } else if (dirX === 0) {
+                    // Deslizamento automático em cantos
+                    const g = worldToGrid(this.x, this.z);
+                    const centerPos = gridToWorld(g.gx, g.gz);
+                    const diffX = centerPos.x - this.x;
+                    if (Math.abs(diffX) > 0.05) {
+                        this.x += Math.sign(diffX) * 2.5 * THREE.MathUtils.clamp(Math.abs(diffX), 0.01, 0.06);
+                    }
+                }
+            },
+
+            canOccupyPosition(wx, wz, radius, dirX = 0, dirZ = 0) {
+                // Limites externos da arena
+                const halfW = ((GRID_COLS - 1) / 2) * TILE_SIZE;
+                const halfH = ((GRID_ROWS - 1) / 2) * TILE_SIZE;
+                if (wx < -halfW + 0.3 || wx > halfW - 0.3 || wz < -halfH + 0.3 || wz > halfH - 0.3) {
+                    return false;
+                }
+
+                // Checa os 4 pontos de verificação na circunferência do jogador
+                const checkOffsets = [
+                    { x: -radius, z: -radius },
+                    { x: radius, z: -radius },
+                    { x: -radius, z: radius },
+                    { x: radius, z: radius }
+                ];
+
+                for (let o of checkOffsets) {
+                    const g = worldToGrid(wx + o.x, wz + o.z);
+
+                    // Paredes sólidas indestrutíveis
+                    if (GameState.grid[g.gz][g.gx] === CELL_HARD_WALL) {
+                        return false;
+                    }
+
+                    // Tijolos destrutíveis (a menos que tenha o Wall Pass!)
+                    if (GameState.grid[g.gz][g.gx] === CELL_SOFT_BLOCK) {
+                        if (!GameState.playerUpgrades.hasWallPass) return false;
+                    }
+
+                    // Bombas sólidas (a menos que tenha o Bomb Pass ou esteja saindo da célula da bomba)
+                    if (GameState.grid[g.gz][g.gx] === CELL_BOMB) {
+                        if (GameState.playerUpgrades.hasBombPass) continue;
+
+                        // Se a bomba acabou de ser colocada e o jogador ainda está nela, permite sair
+                        const bomb = GameState.activeBombs.find(b => b.gx === g.gx && b.gz === g.gz);
+                        if (bomb && bomb.playerAllowedInside) {
+                            continue;
+                        }
+
+                        // Chute de bomba clássico! Empurra a bomba para deslizar pelo corredor
+                        if (bomb && !bomb.isSliding && (dirX !== 0 || dirZ !== 0)) {
+                            kickBomb(bomb, Math.sign(dirX), Math.sign(dirZ));
+                        }
+
+                        return false;
+                    }
+                }
+
+                return true;
+            },
+
+            animateChibi(dt) {
+                const r = playerRig;
+                if (!r) return;
+
+                if (this.isMoving) {
+                    this.walkCycle += dt * 14 * GameState.playerUpgrades.speedMultiplier;
+
+                    // Balanço das pernas e braços
+                    r.leftLeg.rotation.x = Math.sin(this.walkCycle) * 0.65;
+                    r.rightLeg.rotation.x = -Math.sin(this.walkCycle) * 0.65;
+                    r.leftArm.rotation.x = -Math.sin(this.walkCycle) * 0.6;
+                    r.rightArm.rotation.x = Math.sin(this.walkCycle) * 0.6;
+
+                    // Pulo fofo e inclinação de waddle Chibi
+                    r.bodyPivot.position.y = Math.abs(Math.sin(this.walkCycle)) * 0.09;
+                    r.bodyPivot.rotation.z = Math.sin(this.walkCycle * 0.5) * 0.08;
+
+                    // Mola de inércia no pom-pom do capacete
+                    this.pomPomSpring = Math.sin(this.walkCycle * 1.5) * 0.18;
+                    r.pomPom.position.x = this.pomPomSpring;
+                } else {
+                    // Respiração em repouso (Idle)
+                    const idleTime = clock.getElapsedTime() * 3.5;
+                    r.bodyPivot.position.y = Math.sin(idleTime) * 0.025;
+                    r.leftLeg.rotation.x = 0;
+                    r.rightLeg.rotation.x = 0;
+                    r.leftArm.rotation.x = Math.sin(idleTime) * 0.1;
+                    r.rightArm.rotation.x = -Math.sin(idleTime) * 0.1;
+                    r.bodyPivot.rotation.z = 0;
+                    r.pomPom.position.x = 0;
+                }
+
+                // Piscadela fofa dos olhos a cada alguns segundos
+                const blink = Math.sin(clock.getElapsedTime() * 1.5);
+                const eyeScaleY = blink > 0.94 ? 0.1 : 1.0;
+                r.leftEye.scale.y = eyeScaleY;
+                r.rightEye.scale.y = eyeScaleY;
+            },
+
+            takeDamage() {
+                if (this.isDead || GameState.playerUpgrades.invincibleTimer > 0) return;
+
+                this.isDead = true;
+                GameState.lives--;
+                updateHudLives();
+                SoundEngine.playSfx('player_hurt');
+
+                // Partículas dramáticas de derrota Chibi
+                spawnSparks(playerRig.mesh.position, 0xff2e75, 18);
+
+                setTimeout(() => {
+                    if (GameState.lives > 0) {
+                        this.resetToSpawn();
+                        GameState.playerUpgrades.invincibleTimer = 3.0; // 3 segundos de invulnerabilidade ao renascer
+                    } else {
+                        triggerGameOver();
+                    }
+                }, 1600);
+            },
+
+            updateDeathAnimation(dt) {
+                if (!playerRig) return;
+                // Giro e queda cômica para trás
+                playerRig.bodyPivot.rotation.x -= dt * 4.5;
+                playerRig.bodyPivot.rotation.y += dt * 8.0;
+                playerRig.bodyPivot.position.y = Math.max(0, playerRig.bodyPivot.position.y + dt * 0.5);
+            },
+
+            checkPowerupPickup() {
+                for (let i = GameState.activePowerups.length - 1; i >= 0; i--) {
+                    const p = GameState.activePowerups[i];
+                    const dist = Math.hypot(this.x - p.x, this.z - p.z);
+                    if (dist < 0.8) {
+                        // Coletou o Power-up!
+                        applyPowerup(p.type);
+                        scene.remove(p.meshRig.root);
+                        GameState.activePowerups.splice(i, 1);
+                        SoundEngine.playSfx('powerup');
+                        spawnScoreCallout(this.x, this.z, '+1000 PTS', '#ffe600');
+                        GameState.score += 1000;
+                        updateHudScore();
+                    }
+                }
+            },
+
+            checkDoorCrossing() {
+                if (!GameState.door || !GameState.doorRevealed) return;
+                const dist = Math.hypot(this.x - GameState.door.worldX, this.z - GameState.door.worldZ);
+
+                if (dist < 0.75) {
+                    if (GameState.doorUnlocked) {
+                        // Vitória na fase!
+                        triggerStageClear();
+                    } else {
+                        // Mensagem avisando que ainda restam monstros
+                        showToast('Portal trancado! Derrote todos os monstros!');
+                    }
+                }
+            }
+        };
+
+        // =====================================================================
+        // 9. MECÂNICA DE BOMBAS, EXPLOSÕES E DETONADOR
+        // =====================================================================
+        function kickBomb(bomb, kx, kz) {
+            if (bomb.isSliding) return;
+            const nextGx = bomb.gx + kx;
+            const nextGz = bomb.gz + kz;
+            if (nextGx > 0 && nextGx < GRID_COLS - 1 && nextGz > 0 && nextGz < GRID_ROWS - 1) {
+                if (GameState.grid[nextGz][nextGx] === CELL_EMPTY) {
+                    bomb.isSliding = true;
+                    bomb.slideDirX = kx;
+                    bomb.slideDirZ = kz;
+                    bomb.slideSpeed = 8.5;
+                    SoundEngine.playSfx('step');
+                    spawnSparks(new THREE.Vector3(bomb.worldX, 0.2, bomb.worldZ), 0xffd152, 6);
+                }
+            }
+        }
+
+        function tryPlaceBomb() {
+            if (!GameState.isPlaying || GameState.isPaused || Player.isDead) return;
+
+            // Limite de bombas ativas conforme upgrade
+            if (GameState.activeBombs.length >= GameState.playerUpgrades.maxBombs) {
+                return;
+            }
+
+            const gx = Player.gx;
+            const gz = Player.gz;
+
+            // Checa se já existe uma bomba neste ladrilho
+            if (GameState.grid[gz][gx] === CELL_BOMB) {
+                return;
+            }
+
+            // Registra bomba na grade
+            GameState.grid[gz][gx] = CELL_BOMB;
+
+            const wPos = gridToWorld(gx, gz);
+            const bombRig = createBombMesh();
+            bombRig.root.position.set(wPos.x, 0, wPos.z);
+            scene.add(bombRig.root);
+
+            SoundEngine.playSfx('bomb_drop');
+
+            const bombData = {
+                gx,
+                gz,
+                worldX: wPos.x,
+                worldZ: wPos.z,
+                meshRig: bombRig,
+                timer: 3.2, // 3.2 segundos até detonar automaticamente
+                flameRadius: GameState.playerUpgrades.flameRadius,
+                playerAllowedInside: true, // Permite que o jogador saia do próprio ladrilho
+                isDetonated: false
+            };
+
+            GameState.activeBombs.push(bombData);
+        }
+
+        function tryDetonateRemote() {
+            if (!GameState.isPlaying || GameState.isPaused || !GameState.playerUpgrades.hasDetonator) return;
+            if (GameState.activeBombs.length === 0) return;
+
+            SoundEngine.playSfx('detonate');
+            // Detona a bomba mais antiga primeiro (ou todas)
+            const oldestBomb = GameState.activeBombs[0];
+            if (oldestBomb) {
+                detonateBomb(oldestBomb);
+            }
+        }
+
+        function detonateBomb(bomb) {
+            if (bomb.isDetonated) return;
+            bomb.isDetonated = true;
+
+            // Remove a bomba da grade e da cena 3D
+            GameState.grid[bomb.gz][bomb.gx] = CELL_EMPTY;
+            scene.remove(bomb.meshRig.root);
+
+            const index = GameState.activeBombs.indexOf(bomb);
+            if (index !== -1) GameState.activeBombs.splice(index, 1);
+
+            // Som impactante de explosão
+            SoundEngine.playSfx('explosion');
+
+            // Trepidação da Câmera (Screen Shake moderno!)
+            triggerCameraShake(0.35);
+
+            // Geração da Cruz de Fogo Clássica (Centro, Norte, Sul, Leste, Oeste)
+            createExplosionCross(bomb.gx, bomb.gz, bomb.flameRadius);
+        }
+
+        function createExplosionCross(centerX, centerZ, radius) {
+            const directions = [
+                { x: 0, z: 0 },   // Centro
+                { x: 0, z: -1 },  // Norte
+                { x: 0, z: 1 },   // Sul
+                { x: -1, z: 0 },  // Oeste
+                { x: 1, z: 0 }    // Leste
+            ];
+
+            const affectedTiles = [];
+            const fireMat = new THREE.MeshBasicMaterial({
+                color: 0xffe600,
+                transparent: true,
+                opacity: 0.95
+            });
+
+            // 1. Processa o Centro
+            affectedTiles.push({ gx: centerX, gz: centerZ });
+
+            // 2. Processa os 4 braços de fogo
+            directions.slice(1).forEach(dir => {
+                for (let r = 1; r <= radius; r++) {
+                    const curX = centerX + dir.x * r;
+                    const curZ = centerZ + dir.z * r;
+
+                    // Fora dos limites da arena
+                    if (curX <= 0 || curX >= GRID_COLS - 1 || curZ <= 0 || curZ >= GRID_ROWS - 1) {
+                        break;
+                    }
+
+                    // Se atingir um pilar indestrutível: o fogo é bloqueado!
+                    if (GameState.grid[curZ][curX] === CELL_HARD_WALL) {
+                        break;
+                    }
+
+                    // Se atingir um tijolo destrutível: destrói o tijolo e para o raio! (Regra clássica do NES)
+                    if (GameState.grid[curZ][curX] === CELL_SOFT_BLOCK) {
+                        destroySoftBlock(curX, curZ);
+                        affectedTiles.push({ gx: curX, gz: curZ });
+                        break;
+                    }
+
+                    // Se atingir outra bomba: engatilha reação em cadeia imediata!
+                    if (GameState.grid[curZ][curX] === CELL_BOMB) {
+                        const targetBomb = GameState.activeBombs.find(b => b.gx === curX && b.gz === curZ);
+                        if (targetBomb) detonateBomb(targetBomb);
+                    }
+
+                    affectedTiles.push({ gx: curX, gz: curZ });
+                }
+            });
+
+            // Criação visual 3D das chamas volumétricas e ondas de choque
+            const tileMeshes = [];
+            affectedTiles.forEach(t => {
+                const wPos = gridToWorld(t.gx, t.gz);
+
+                // Pilar de fogo 3D brilhante
+                const fireGeo = new THREE.CylinderGeometry(0.5, 0.65, 1.2, 12);
+                const fireMesh = new THREE.Mesh(fireGeo, fireMat);
+                fireMesh.position.set(wPos.x, 0.6, wPos.z);
+                scene.add(fireMesh);
+
+                // Anel de choque no piso
+                const shockGeo = new THREE.RingGeometry(0.2, 0.7, 16);
+                const shockMat = new THREE.MeshBasicMaterial({ color: 0xff6b35, side: THREE.DoubleSide });
+                const shockMesh = new THREE.Mesh(shockGeo, shockMat);
+                shockMesh.rotation.x = -Math.PI / 2;
+                shockMesh.position.set(wPos.x, 0.05, wPos.z);
+                scene.add(shockMesh);
+
+                tileMeshes.push({ mesh: fireMesh, shock: shockMesh, gx: t.gx, gz: t.gz });
+
+                // Spawna faíscas incandescentes
+                spawnSparks(fireMesh.position, 0xff7b1c, 6);
+
+                // Checa se o fogo atinge o Portal de Saída (Penalidade clássica do NES!)
+                checkDoorHitByExplosion(t.gx, t.gz);
+
+                // Checa se o fogo destrói Power-up exposto no chão
+                checkPowerupHitByExplosion(t.gx, t.gz);
+            });
+
+            // Luz pontual dinâmica da explosão
+            const cPos = gridToWorld(centerX, centerZ);
+            const expLight = new THREE.PointLight(0xff6b35, 3.5, 12);
+            expLight.position.set(cPos.x, 1.5, cPos.z);
+            scene.add(expLight);
+
+            // Registro do evento da explosão
+            GameState.activeExplosions.push({
+                tiles: tileMeshes,
+                light: expLight,
+                life: 0.45, // Duração de 0.45 segundos
+                maxLife: 0.45
+            });
+        }
+
+        // Destruição Física do Bloco de Tijolo
+        function destroySoftBlock(gx, gz) {
+            const key = `${gx},${gz}`;
+            const blockData = GameState.softBlockMeshes[key];
+            if (!blockData) return;
+
+            // Remove da matriz e da cena
+            GameState.grid[gz][gx] = CELL_EMPTY;
+            softBlocksGroup.remove(blockData.mesh);
+            delete GameState.softBlockMeshes[key];
+
+            // Efeito de Física: estilhaça em 8 cubinhos saltitantes!
+            spawnBrickDebris(gridToWorld(gx, gz));
+
+            // Revela a Porta de Saída se estava escondida aqui
+            if (blockData.hasDoor) {
+                GameState.doorRevealed = true;
+                GameState.door.meshRig.root.visible = true;
+                showToast('🚪 PORTAL DE SAÍDA REVELADO!');
+                spawnScoreCallout(GameState.door.worldX, GameState.door.worldZ, 'PORTAL!', '#00f2fe');
+            }
+
+            // Revela o Power-up se estava escondido aqui
+            if (blockData.hasPowerup) {
+                spawnRevealedPowerup(gx, gz, blockData.powerupType);
+            }
+        }
+
+        function spawnBrickDebris(wPos) {
+            const shardGeo = new THREE.BoxGeometry(0.3, 0.3, 0.3);
+            const shardMat = brickSharedMat;
+
+            for (let i = 0; i < 8; i++) {
+                const shard = new THREE.Mesh(shardGeo, shardMat);
+                shard.position.set(
+                    wPos.x + (Math.random() - 0.5) * 0.6,
+                    0.6 + (Math.random() - 0.5) * 0.4,
+                    wPos.z + (Math.random() - 0.5) * 0.6
+                );
+                scene.add(shard);
+
+                GameState.debrisParticles.push({
+                    mesh: shard,
+                    vx: (Math.random() - 0.5) * 5.0,
+                    vy: 3.5 + Math.random() * 4.0,
+                    vz: (Math.random() - 0.5) * 5.0,
+                    rx: Math.random() * 8,
+                    ry: Math.random() * 8,
+                    life: 0.8
+                });
+            }
+        }
+
+        function spawnRevealedPowerup(gx, gz, type) {
+            const wPos = gridToWorld(gx, gz);
+            const powerupRig = createPowerupMesh(type);
+            powerupRig.root.position.set(wPos.x, 0, wPos.z);
+            scene.add(powerupRig.root);
+
+            GameState.activePowerups.push({
+                type,
+                gx,
+                gz,
+                x: wPos.x,
+                z: wPos.z,
+                meshRig: powerupRig
+            });
+
+            showToast('✨ Power-up Revelado!');
+        }
+
+        // Penalidade do Clássico NES: Se explodir a porta, surge uma horda de inimigos perigosos!
+        function checkDoorHitByExplosion(gx, gz) {
+            if (!GameState.door || !GameState.doorRevealed) return;
+            if (GameState.door.gx === gx && GameState.door.gz === gz && !GameState.doorBombedPenalty) {
+                GameState.doorBombedPenalty = true;
+                SoundEngine.playSfx('alarm');
+                showToast('⚠️ ALERTA: A PORTA FOI ATINGIDA! MONSTROS LIBERADOS!');
+                triggerCameraShake(0.6);
+
+                // Spawna 5 inimigos rápidos (Pontan / Ovape)
+                for (let i = 0; i < 5; i++) {
+                    const rig = createEnemyMesh('PONTAN');
+                    rig.root.position.set(GameState.door.worldX, 0, GameState.door.worldZ);
+                    scene.add(rig.root);
+
+                    GameState.activeEnemies.push({
+                        typeKey: 'PONTAN',
+                        config: ENEMY_TYPES.PONTAN,
+                        rig,
+                        x: GameState.door.worldX,
+                        z: GameState.door.worldZ,
+                        gx: GameState.door.gx,
+                        gz: GameState.door.gz,
+                        dirX: (i % 2 === 0) ? 1 : -1,
+                        dirZ: (i > 2) ? 1 : -1,
+                        changeDirTimer: 0,
+                        isAlive: true,
+                        hopAnimPhase: Math.random() * Math.PI
+                    });
+                }
+            }
+        }
+
+        function checkPowerupHitByExplosion(gx, gz) {
+            for (let i = GameState.activePowerups.length - 1; i >= 0; i--) {
+                const p = GameState.activePowerups[i];
+                if (p.gx === gx && p.gz === gz) {
+                    // Power-up incinerado!
+                    scene.remove(p.meshRig.root);
+                    GameState.activePowerups.splice(i, 1);
+                    spawnSparks(new THREE.Vector3(p.x, 0.5, p.z), 0x555555, 12);
+                    showToast('Power-up foi destruído pelo fogo!');
+                }
+            }
+        }
+
+        // Aplicação de Power-up no Jogador
+        function applyPowerup(type) {
+            switch (type) {
+                case POWERUP_BOMB_UP:
+                    GameState.playerUpgrades.maxBombs = Math.min(8, GameState.playerUpgrades.maxBombs + 1);
+                    showToast('💣 +1 BOMBA MÁXIMA!');
+                    break;
+                case POWERUP_FLAME_UP:
+                    GameState.playerUpgrades.flameRadius = Math.min(8, GameState.playerUpgrades.flameRadius + 1);
+                    showToast('🔥 +1 ALCANCE DO FOGO!');
+                    break;
+                case POWERUP_SPEED_UP:
+                    GameState.playerUpgrades.speedMultiplier = Math.min(1.8, GameState.playerUpgrades.speedMultiplier + 0.25);
+                    showToast('⚡ PATINS: VELOCIDADE AUMENTADA!');
+                    break;
+                case POWERUP_DETONATOR:
+                    GameState.playerUpgrades.hasDetonator = true;
+                    document.getElementById('touch-detonate').style.display = 'flex';
+                    showToast('💖 DETONADOR REMOTO ATIVADO [B]!');
+                    break;
+                case POWERUP_BOMBPASS:
+                    GameState.playerUpgrades.hasBombPass = true;
+                    showToast('👟 BOMB PASS: ANDE POR CIMA DAS BOMBAS!');
+                    break;
+                case POWERUP_WALLPASS:
+                    GameState.playerUpgrades.hasWallPass = true;
+                    showToast('👻 WALL PASS: ATRAVESSE TIJOLOS!');
+                    break;
+                case POWERUP_FLAMEPASS:
+                    GameState.playerUpgrades.hasFlamePass = true;
+                    showToast('🛡️ COLETE ANTI-FOGO: IMUNE A EXPLOSÕES!');
+                    break;
+                case POWERUP_MYSTERY:
+                    GameState.playerUpgrades.invincibleTimer = 25.0; // 25s de invencibilidade total
+                    showToast('👑 INVENCIBILIDADE TEMPORÁRIA!');
+                    break;
+            }
+            updateHudPowerups();
+        }
+
+        // =====================================================================
+        // 10. ATUALIZAÇÃO DO LOOP: INIMIGOS, FÍSICA E PARTÍCULAS
+        // =====================================================================
+        function updateEnemies(dt) {
+            for (let i = GameState.activeEnemies.length - 1; i >= 0; i--) {
+                const e = GameState.activeEnemies[i];
+                if (!e.isAlive) continue;
+
+                // IA dos Inimigos Clássicos
+                e.changeDirTimer -= dt;
+
+                // O'Neal e Pass rastreiam o jogador agressivamente quando alinhados
+                let wantsToHunt = (e.config.intel >= 2 && Math.random() < 0.6);
+                if (wantsToHunt && Math.abs(e.gx - Player.gx) <= 6 && Math.abs(e.gz - Player.gz) <= 6) {
+                    if (Math.abs(e.gx - Player.gx) > Math.abs(e.gz - Player.gz)) {
+                        e.dirX = Math.sign(Player.gx - e.gx);
+                        e.dirZ = 0;
+                    } else {
+                        e.dirZ = Math.sign(Player.gz - e.gz);
+                        e.dirX = 0;
+                    }
+                } else if (e.changeDirTimer <= 0) {
+                    e.changeDirTimer = 1.0 + Math.random() * 2.0;
+                    // Escolhe direção cardeal aleatória
+                    const dirs = [{ x: 1, z: 0 }, { x: -1, z: 0 }, { x: 0, z: 1 }, { x: 0, z: -1 }];
+                    const chosen = dirs[Math.floor(Math.random() * dirs.length)];
+                    e.dirX = chosen.x;
+                    e.dirZ = chosen.z;
+                }
+
+                // Velocidade base do inimigo
+                const spd = e.config.speed * 1.6;
+                let nextX = e.x + e.dirX * spd * dt;
+                let nextZ = e.z + e.dirZ * spd * dt;
+
+                // Checagem de colisão do monstro com paredes
+                const nextG = worldToGrid(nextX, nextZ);
+
+                let blocked = false;
+                // Paredes indestrutíveis sempre bloqueiam
+                if (GameState.grid[nextG.gz][nextG.gx] === CELL_HARD_WALL) blocked = true;
+                // Tijolos bloqueiam monstros normais (Kondoria, Ovape e Pontan conseguem atravessar!)
+                if (GameState.grid[nextG.gz][nextG.gx] === CELL_SOFT_BLOCK && !e.config.canPassWalls) blocked = true;
+                // Bombas bloqueiam todos os monstros
+                if (GameState.grid[nextG.gz][nextG.gx] === CELL_BOMB) blocked = true;
+
+                if (blocked) {
+                    // Troca de direção imediatamente
+                    e.changeDirTimer = 0;
+                    e.dirX = -e.dirX;
+                    e.dirZ = -e.dirZ;
+                } else {
+                    e.x = nextX;
+                    e.z = nextZ;
+                    e.gx = nextG.gx;
+                    e.gz = nextG.gz;
+                }
+
+                // Posiciona modelo 3D do monstro
+                e.rig.root.position.set(e.x, 0, e.z);
+
+                // Animação de pulinho/flutuação Chibi
+                e.hopAnimPhase += dt * 8.0;
+                e.rig.pivot.position.y = Math.abs(Math.sin(e.hopAnimPhase)) * 0.12;
+
+                // Animação específica de rigs (anéis giratórios, pés, etc.)
+                if (e.rig.orbitRing) e.rig.orbitRing.rotation.y += dt * 4;
+                if (e.rig.spinner) e.rig.spinner.rotation.y += dt * 6;
+
+                // Checagem de colisão do Monstro com o Chibi Bomberman
+                const distToPlayer = Math.hypot(e.x - Player.x, e.z - Player.z);
+                if (distToPlayer < 0.72) {
+                    if (GameState.playerUpgrades.invincibleTimer > 0) {
+                        // Monstro morre se o jogador estiver com invencibilidade total!
+                        defeatEnemy(e);
+                    } else {
+                        // Jogador toma dano
+                        Player.takeDamage();
+                    }
+                }
+            }
+
+            // Se todos os monstros foram derrotados, desbloqueia a porta de saída!
+            if (GameState.activeEnemies.length === 0 && !GameState.doorUnlocked) {
+                unlockExitDoor();
+            }
+        }
+
+        function defeatEnemy(e) {
+            e.isAlive = false;
+            SoundEngine.playSfx('enemy_defeat');
+
+            // Pontuação clássica do monstro
+            GameState.score += e.config.points;
+            updateHudScore();
+            spawnScoreCallout(e.x, e.z, `+${e.config.points}`, '#ffe600');
+
+            // Partículas coloridas fofas
+            spawnSparks(new THREE.Vector3(e.x, 0.5, e.z), e.config.color, 16);
+
+            // Remove da cena
+            scene.remove(e.rig.root);
+            const idx = GameState.activeEnemies.indexOf(e);
+            if (idx !== -1) GameState.activeEnemies.splice(idx, 1);
+        }
+
+        function unlockExitDoor() {
+            GameState.doorUnlocked = true;
+            SoundEngine.playSfx('stage_clear');
+            showToast('🎉 TODOS OS MONSTROS DERROTADOS! O PORTAL ESTÁ ABERTO!');
+
+            // Efeito visual na porta: raio de luz ascendente
+            if (GameState.door && GameState.door.meshRig) {
+                GameState.door.meshRig.doorLight.color.setHex(0xffe600);
+                GameState.door.meshRig.doorLight.intensity = 4.0;
+            }
+        }
+
+        function updateBombsAndExplosions(dt) {
+            // Atualiza Bombas
+            for (let i = GameState.activeBombs.length - 1; i >= 0; i--) {
+                const b = GameState.activeBombs[i];
+
+                // Atualização física de Deslizamento de Bomba Chutada
+                if (b.isSliding) {
+                    const moveDist = b.slideSpeed * dt;
+                    const nextWorldX = b.worldX + b.slideDirX * moveDist;
+                    const nextWorldZ = b.worldZ + b.slideDirZ * moveDist;
+                    const nextGrid = worldToGrid(nextWorldX + b.slideDirX * 0.45, nextWorldZ + b.slideDirZ * 0.45);
+
+                    let canSlide = true;
+                    if (nextGrid.gx !== b.gx || nextGrid.gz !== b.gz) {
+                        if (nextGrid.gx <= 0 || nextGrid.gx >= GRID_COLS - 1 || nextGrid.gz <= 0 || nextGrid.gz >= GRID_ROWS - 1) {
+                            canSlide = false;
+                        } else if (GameState.grid[nextGrid.gz][nextGrid.gx] !== CELL_EMPTY && GameState.grid[nextGrid.gz][nextGrid.gx] !== CELL_BOMB) {
+                            canSlide = false;
+                        }
+                    }
+
+                    if (canSlide) {
+                        if (nextGrid.gx !== b.gx || nextGrid.gz !== b.gz) {
+                            GameState.grid[b.gz][b.gx] = CELL_EMPTY;
+                            GameState.grid[nextGrid.gz][nextGrid.gx] = CELL_BOMB;
+                            b.gx = nextGrid.gx;
+                            b.gz = nextGrid.gz;
+                        }
+                        b.worldX = nextWorldX;
+                        b.worldZ = nextWorldZ;
+                        b.meshRig.root.position.set(b.worldX, 0, b.worldZ);
+
+                        if (Math.random() < 0.4) {
+                            spawnSparks(new THREE.Vector3(b.worldX, 0.08, b.worldZ), 0xffa500, 2);
+                        }
+                    } else {
+                        // Bateu em uma parede, bloco ou obstáculo: para o deslizamento
+                        b.isSliding = false;
+                        const snap = gridToWorld(b.gx, b.gz);
+                        b.worldX = snap.x;
+                        b.worldZ = snap.z;
+                        b.meshRig.root.position.set(b.worldX, 0, b.worldZ);
+                        spawnSparks(new THREE.Vector3(b.worldX, 0.2, b.worldZ), 0xffffff, 4);
+                    }
+                }
+
+                // Checa se o jogador já se afastou do ladrilho da bomba
+                if (b.playerAllowedInside) {
+                    const dist = Math.hypot(Player.x - b.worldX, Player.z - b.worldZ);
+                    if (dist > 1.0) {
+                        b.playerAllowedInside = false; // Agora a bomba passa a ser um obstáculo físico sólido
+                    }
+                }
+
+                // Respiração/pulso da bomba que acelera perto de explodir
+                const timeLeft = b.timer;
+                const pulseFreq = (3.2 - timeLeft) * 4.5;
+                const scale = 1.0 + Math.sin(clock.getElapsedTime() * pulseFreq) * 0.14;
+                b.meshRig.bombBody.scale.set(scale, scale, scale);
+
+                // Piscar da faísca
+                b.meshRig.spark.scale.setScalar(0.8 + Math.random() * 0.5);
+
+                // Contador de tempo (se não tiver detonador remoto ou estourar o tempo)
+                if (!GameState.playerUpgrades.hasDetonator) {
+                    b.timer -= dt;
+                    if (b.timer <= 0) {
+                        detonateBomb(b);
+                    }
+                }
+            }
+
+            // Atualiza Explosões e Dano
+            for (let i = GameState.activeExplosions.length - 1; i >= 0; i--) {
+                const exp = GameState.activeExplosions[i];
+                exp.life -= dt;
+
+                const progress = exp.life / exp.maxLife;
+
+                // Anima expansão e dissolução dos pilares de fogo
+                exp.tiles.forEach(t => {
+                    t.mesh.scale.set(1.0 + (1 - progress) * 0.4, progress, 1.0 + (1 - progress) * 0.4);
+                    t.shock.scale.setScalar(1.0 + (1 - progress) * 0.8);
+
+                    // Checa colisão com o Jogador
+                    const distToPlayer = Math.hypot(Player.x - t.mesh.position.x, Player.z - t.mesh.position.z);
+                    if (distToPlayer < 0.82 && !GameState.playerUpgrades.hasFlamePass) {
+                        Player.takeDamage();
+                    }
+
+                    // Checa colisão com Inimigos
+                    GameState.activeEnemies.forEach(e => {
+                        if (e.isAlive) {
+                            const dist = Math.hypot(e.x - t.mesh.position.x, e.z - t.mesh.position.z);
+                            if (dist < 0.85) {
+                                defeatEnemy(e);
+                            }
+                        }
+                    });
+                });
+
+                if (exp.light) exp.light.intensity = progress * 3.5;
+
+                // Fim da explosão
+                if (exp.life <= 0) {
+                    exp.tiles.forEach(t => {
+                        scene.remove(t.mesh);
+                        scene.remove(t.shock);
+                    });
+                    if (exp.light) scene.remove(exp.light);
+                    GameState.activeExplosions.splice(i, 1);
+                }
+            }
+
+            // Atualiza Partículas de Destroços Físicos dos Tijolos
+            for (let i = GameState.debrisParticles.length - 1; i >= 0; i--) {
+                const p = GameState.debrisParticles[i];
+                p.life -= dt;
+
+                // Gravidade e velocidade
+                p.vy -= 9.8 * dt;
+                p.mesh.position.x += p.vx * dt;
+                p.mesh.position.y += p.vy * dt;
+                p.mesh.position.z += p.vz * dt;
+
+                // Rotação
+                p.mesh.rotation.x += p.rx * dt;
+                p.mesh.rotation.y += p.ry * dt;
+
+                // Quique elástico no piso (y = 0.15)
+                if (p.mesh.position.y < 0.15) {
+                    p.mesh.position.y = 0.15;
+                    p.vy = -p.vy * 0.45;
+                }
+
+                // Encolhimento gradual
+                const s = Math.max(0.01, p.life / 0.8);
+                p.mesh.scale.set(s, s, s);
+
+                if (p.life <= 0) {
+                    scene.remove(p.mesh);
+                    GameState.debrisParticles.splice(i, 1);
+                }
+            }
+
+            // Animação flutuante dos Power-ups no chão
+            GameState.activePowerups.forEach(p => {
+                const t = clock.getElapsedTime() * 3.0;
+                p.meshRig.crystal.rotation.y += dt * 2.2;
+                p.meshRig.crystal.position.y = 0.5 + Math.sin(t) * 0.12;
+                p.meshRig.ring.rotation.z += dt * 1.5;
+            });
+
+            // Animação do Vórtice da Porta
+            if (GameState.door && GameState.door.meshRig) {
+                GameState.door.meshRig.vortex.rotation.z += dt * 2.0;
+            }
+        }
+
+        // =====================================================================
+        // 11. SISTEMA DE CÂMERA, TREPIDAÇÃO E PROGRESSÃO DE FASES
+        // =====================================================================
+        let cameraShakeIntensity = 0;
+
+        function triggerCameraShake(amount) {
+            cameraShakeIntensity = Math.min(cameraShakeIntensity + amount, 0.8);
+        }
+
+        function updateCamera(dt) {
+            // Amortecimento do Shake
+            cameraShakeIntensity = Math.max(0, cameraShakeIntensity - dt * 2.5);
+            const shakeOffsetX = (Math.random() - 0.5) * cameraShakeIntensity;
+            const shakeOffsetY = (Math.random() - 0.5) * cameraShakeIntensity;
+
+            let targetCamX = Player.x;
+            let targetCamY = 22;
+            let targetCamZ = Player.z + 18;
+            let lookAtY = 0;
+
+            if (GameState.cameraMode === 0) {
+                // Modo 0: Isométrica Dinâmica com Spring Follow Suave
+                targetCamX = THREE.MathUtils.clamp(Player.x, -16, 16) + shakeOffsetX;
+                targetCamY = 22 + shakeOffsetY;
+                targetCamZ = THREE.MathUtils.clamp(Player.z, -8, 8) + 18;
+                lookAtY = 0.5;
+            } else if (GameState.cameraMode === 1) {
+                // Modo 1: Tática Clássica Top-Down (visão total da arena clássica)
+                targetCamX = 0 + shakeOffsetX;
+                targetCamY = 32 + shakeOffsetY;
+                targetCamZ = 6;
+                lookAtY = 0;
+            } else if (GameState.cameraMode === 2) {
+                // Modo 2: Close Action Chibi (mais próximo e imersivo)
+                targetCamX = Player.x * 0.9 + shakeOffsetX;
+                targetCamY = 14 + shakeOffsetY;
+                targetCamZ = Player.z + 12;
+                lookAtY = 1.0;
+            }
+
+            // Interpolação suave (Lerp)
+            camera.position.x += (targetCamX - camera.position.x) * Math.min(dt * 5.0, 1.0);
+            camera.position.y += (targetCamY - camera.position.y) * Math.min(dt * 5.0, 1.0);
+            camera.position.z += (targetCamZ - camera.position.z) * Math.min(dt * 5.0, 1.0);
+
+            camera.lookAt(Player.x * 0.4, lookAtY, Player.z * 0.4);
+        }
+
+        // =====================================================================
+        // 12. CONTROLE DO TEMPORIZADOR E FLUXO DAS FASES
+        // =====================================================================
+        let timerInterval = null;
+
+        function startStageTimer() {
+            if (timerInterval) clearInterval(timerInterval);
+            GameState.timer = GameState.bonusStage ? 30 : 200; // 30s na fase bônus, 200s nas fases clássicas
+            updateHudTimer();
+
+            timerInterval = setInterval(() => {
+                if (!GameState.isPlaying || GameState.isPaused) return;
+
+                GameState.timer--;
+                updateHudTimer();
+
+                // Alerta urgente quando tempo < 30s (em fases normais)
+                if (!GameState.bonusStage && GameState.timer === 30) {
+                    SoundEngine.setTempo(175); // Música acelera!
+                    SoundEngine.playSfx('alarm');
+                    showToast('⏰ TEMPO SE ESGOTANDO! CORRA!');
+                }
+
+                // Se o tempo acabar:
+                if (GameState.timer <= 0) {
+                    clearInterval(timerInterval);
+                    if (GameState.bonusStage) {
+                        showToast('🎉 FASE BÔNUS FINALIZADA!');
+                        setTimeout(() => triggerStageClear(), 800);
+                    } else {
+                        triggerTimeOutEnemies();
+                    }
+                }
+            }, 1000);
+        }
+
+        function triggerTimeOutEnemies() {
+            showToast("💀 O TEMPO ACABOU! OS PONTANS ESTÃO CAÇANDO VOCÊ!");
+            SoundEngine.playSfx('alarm');
+
+            for (let i = 0; i < 8; i++) {
+                const cornerX = (i % 2 === 0) ? 2 : GRID_COLS - 3;
+                const cornerZ = (i > 3) ? 2 : GRID_ROWS - 3;
+                const w = gridToWorld(cornerX, cornerZ);
+
+                const rig = createEnemyMesh('PONTAN');
+                rig.root.position.set(w.x, 0, w.z);
+                scene.add(rig.root);
+
+                GameState.activeEnemies.push({
+                    typeKey: 'PONTAN',
+                    config: ENEMY_TYPES.PONTAN,
+                    rig,
+                    x: w.x,
+                    z: w.z,
+                    gx: cornerX,
+                    gz: cornerZ,
+                    dirX: 1,
+                    dirZ: 1,
+                    changeDirTimer: 0,
+                    isAlive: true,
+                    hopAnimPhase: Math.random() * Math.PI
+                });
+            }
+        }
+
+        function startStage(stageNum) {
+            GameState.stage = stageNum;
+            GameState.isPlaying = true;
+            GameState.isPaused = false;
+            GameState.bonusStage = (stageNum % 5 === 0); // Fases 5, 10, 15, 20... são Fases Bônus!
+
+            // Invulnerabilidade do jogador durante a fase bônus
+            if (GameState.bonusStage) {
+                GameState.playerUpgrades.invincibleTimer = 35.0;
+            }
+
+            // Interface
+            document.getElementById('hud-stage').textContent = GameState.bonusStage ? `BÔNUS ${stageNum / 5}` : `FASE ${stageNum}`;
+            document.getElementById('screen-start').classList.remove('active');
+            document.getElementById('screen-clear').classList.remove('active');
+            document.getElementById('screen-gameover').classList.remove('active');
+            document.getElementById('screen-pause').classList.remove('active');
+
+            // Prepara a grade e entidades
+            setupStageGrid(stageNum);
+            Player.resetToSpawn();
+
+            // Anúncio animado no centro da tela
+            if (GameState.bonusStage) {
+                showCenterAnnouncer('FASE BÔNUS!', 'INVENCÍVEL! DESTRUA O MÁXIMO DE MONSTROS!');
+            } else {
+                showCenterAnnouncer(`FASE ${stageNum}`, 'DESTRUA TODOS OS MONSTROS!');
+            }
+            SoundEngine.playSfx('stage_start');
+            SoundEngine.setTempo(GameState.bonusStage ? 165 : 142);
+            SoundEngine.startBgm();
+
+            startStageTimer();
+        }
+
+        function triggerStageClear() {
+            GameState.isPlaying = false;
+            clearInterval(timerInterval);
+            SoundEngine.stopBgm();
+            SoundEngine.playSfx('stage_clear');
+
+            // Cálculo do bônus de tempo
+            const timeBonus = GameState.timer * 10;
+            GameState.score += timeBonus;
+            updateHudScore();
+
+            document.getElementById('clear-stage-name').textContent = `Fase ${GameState.stage} Concluída com Sucesso!`;
+            document.getElementById('clear-bonus-time').textContent = `+${timeBonus} PTS`;
+            document.getElementById('clear-total-score').textContent = GameState.score.toString().padStart(6, '0');
+            document.getElementById('screen-clear').classList.add('active');
+        }
+
+        function triggerGameOver() {
+            GameState.isPlaying = false;
+            clearInterval(timerInterval);
+            SoundEngine.stopBgm();
+
+            // Atualiza recorde
+            if (GameState.score > GameState.hiScore) {
+                GameState.hiScore = GameState.score;
+                localStorage.setItem('bomberman_hiscore', GameState.hiScore);
+                document.getElementById('hud-hiscore').textContent = GameState.hiScore.toString().padStart(6, '0');
+            }
+
+            document.getElementById('gameover-stage').textContent = GameState.stage;
+            document.getElementById('gameover-score').textContent = GameState.score.toString().padStart(6, '0');
+            document.getElementById('screen-gameover').classList.add('active');
+        }
+
+        // =====================================================================
+        // 13. UI, FEEDBACK E PARTICULAS VISUAIS
+        // =====================================================================
+        function spawnSparks(pos, colorHex, count = 10) {
+            const sparkMat = new THREE.MeshBasicMaterial({ color: colorHex });
+            const sparkGeo = new THREE.SphereGeometry(0.08, 6, 6);
+
+            for (let i = 0; i < count; i++) {
+                const s = new THREE.Mesh(sparkGeo, sparkMat);
+                s.position.copy(pos);
+                scene.add(s);
+
+                GameState.debrisParticles.push({
+                    mesh: s,
+                    vx: (Math.random() - 0.5) * 6,
+                    vy: 2.5 + Math.random() * 4,
+                    vz: (Math.random() - 0.5) * 6,
+                    rx: 0,
+                    ry: 0,
+                    life: 0.45
+                });
+            }
+        }
+
+        function spawnScoreCallout(wx, wz, text, color = '#ffe600') {
+            const el = document.createElement('div');
+            el.className = 'score-callout';
+            el.style.color = color;
+            el.textContent = text;
+            document.body.appendChild(el);
+
+            // Converte posição 3D para posição na tela 2D
+            const tempV = new THREE.Vector3(wx, 1.2, wz);
+            tempV.project(camera);
+            const screenX = (tempV.x * 0.5 + 0.5) * window.innerWidth;
+            const screenY = (-(tempV.y * 0.5) + 0.5) * window.innerHeight;
+
+            el.style.left = `${screenX}px`;
+            el.style.top = `${screenY}px`;
+
+            setTimeout(() => {
+                if (el.parentNode) el.parentNode.removeChild(el);
+            }, 1100);
+        }
+
+        function showCenterAnnouncer(mainText, subText) {
+            const ann = document.getElementById('center-announcer');
+            document.getElementById('announcer-main').textContent = mainText;
+            document.getElementById('announcer-sub').textContent = subText;
+            ann.classList.add('show');
+            setTimeout(() => ann.classList.remove('show'), 2200);
+        }
+
+        let toastTimeout = null;
+        function showToast(text) {
+            const toast = document.getElementById('game-toast');
+            document.getElementById('toast-text').textContent = text;
+            toast.classList.add('show');
+            if (toastTimeout) clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => toast.classList.remove('show'), 2800);
+        }
+
+        function updateHudScore() {
+            document.getElementById('hud-score').textContent = GameState.score.toString().padStart(6, '0');
+        }
+
+        function updateHudLives() {
+            document.getElementById('hud-lives').textContent = `x${Math.max(0, GameState.lives)}`;
+        }
+
+        function updateHudTimer() {
+            const tEl = document.getElementById('hud-timer');
+            tEl.textContent = GameState.timer.toString().padStart(3, '0');
+            if (GameState.timer <= 30) {
+                tEl.classList.add('urgent');
+            } else {
+                tEl.classList.remove('urgent');
+            }
+        }
+
+        function updateHudPowerups() {
+            document.getElementById('badge-bombs-val').textContent = GameState.playerUpgrades.maxBombs;
+            document.getElementById('badge-flame-val').textContent = GameState.playerUpgrades.flameRadius;
+
+            if (GameState.playerUpgrades.speedMultiplier > 1.0) document.getElementById('badge-speed').classList.add('active');
+            if (GameState.playerUpgrades.hasDetonator) document.getElementById('badge-remote').classList.add('active');
+            if (GameState.playerUpgrades.hasBombPass) document.getElementById('badge-bombpass').classList.add('active');
+            if (GameState.playerUpgrades.hasWallPass) document.getElementById('badge-wallpass').classList.add('active');
+            if (GameState.playerUpgrades.hasFlamePass) document.getElementById('badge-flamepass').classList.add('active');
+        }
+
+        // =====================================================================
+        // 14. TRATAMENTO DE ENTRADAS (TECLADO, MOUSE, TOUCH, GAMEPAD)
+        // =====================================================================
+        const Keys = {};
+        const TouchInput = { up: false, down: false, left: false, right: false };
+
+        window.addEventListener('keydown', (e) => {
+            Keys[e.code] = true;
+
+            // Inicia áudio na primeira tecla pressionada se ainda não inicializou
+            if (!SoundEngine.initialized) SoundEngine.init();
+
+            if (e.code === 'Space') {
+                e.preventDefault();
+                tryPlaceBomb();
+            }
+            if (e.code === 'KeyB' || e.code === 'KeyE' || e.code === 'KeyX') {
+                tryDetonateRemote();
+            }
+            if (e.code === 'KeyC') {
+                // Alterna câmera
+                toggleCamera();
+            }
+            if (e.code === 'KeyP') {
+                togglePause();
+            }
+            if (e.code === 'KeyM') {
+                toggleMute();
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            Keys[e.code] = false;
+        });
+
+        // Controles de Toque (Virtual D-Pad e Botões Mobile)
+        function setupTouchEvents() {
+            const bindTouch = (id, prop) => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                el.addEventListener('touchstart', (e) => {
+                    e.preventDefault();
+                    TouchInput[prop] = true;
+                    el.classList.add('pressed');
+                });
+                el.addEventListener('touchend', (e) => {
+                    e.preventDefault();
+                    TouchInput[prop] = false;
+                    el.classList.remove('pressed');
+                });
+            };
+
+            bindTouch('touch-up', 'up');
+            bindTouch('touch-down', 'down');
+            bindTouch('touch-left', 'left');
+            bindTouch('touch-right', 'right');
+
+            const bombBtn = document.getElementById('touch-bomb');
+            if (bombBtn) {
+                bombBtn.addEventListener('touchstart', (e) => {
+                    e.preventDefault();
+                    tryPlaceBomb();
+                });
+            }
+
+            const detBtn = document.getElementById('touch-detonate');
+            if (detBtn) {
+                detBtn.addEventListener('touchstart', (e) => {
+                    e.preventDefault();
+                    tryDetonateRemote();
+                });
+            }
+        }
+
+        function toggleCamera() {
+            GameState.cameraMode = (GameState.cameraMode + 1) % 3;
+            const names = ['Isométrica Chibi 3D', 'Tática Top-Down', 'Close Action'];
+            showToast(`Câmera: ${names[GameState.cameraMode]}`);
+        }
+
+        function togglePause() {
+            if (!GameState.isPlaying) return;
+            GameState.isPaused = !GameState.isPaused;
+            if (GameState.isPaused) {
+                SoundEngine.stopBgm();
+                document.getElementById('screen-pause').classList.add('active');
+            } else {
+                SoundEngine.startBgm();
+                document.getElementById('screen-pause').classList.remove('active');
+            }
+        }
+
+        function toggleMute() {
+            const isMuted = SoundEngine.toggleMute();
+            document.getElementById('btn-audio-toggle').textContent = isMuted ? '🔇' : '🔊';
+            showToast(isMuted ? 'Áudio Desligado' : 'Áudio Ligado');
+        }
+
+        // =====================================================================
+        // 15. LAÇO PRINCIPAL DE ANIMAÇÃO (60FPS LOCKED DELTA TIME)
+        // =====================================================================
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const dt = Math.min(clock.getDelta(), 0.05);
+
+            if (GameState.isPlaying && !GameState.isPaused) {
+                // Atualiza Personagem
+                Player.update(dt);
+
+                // Atualiza Inimigos
+                updateEnemies(dt);
+
+                // Atualiza Bombas, Explosões e Partículas Físicas
+                updateBombsAndExplosions(dt);
+            }
+
+            // Atualiza Câmera Dinâmica
+            updateCamera(dt);
+
+            // Renderiza Cena
+            renderer.render(scene, camera);
+        }
+
+        // =====================================================================
+        // 16. INICIALIZAÇÃO DA APLICAÇÃO E EVENTOS DE BOTÕES
+        // =====================================================================
+        function initGame() {
+            // Recupera recorde salvo
+            const savedHi = localStorage.getItem('bomberman_hiscore');
+            if (savedHi) {
+                GameState.hiScore = parseInt(savedHi, 10);
+                document.getElementById('hud-hiscore').textContent = GameState.hiScore.toString().padStart(6, '0');
+            }
+
+            // Inicializa Renderizador e Iluminação 3D
+            initGraphics();
+
+            // Constrói Arena Base
+            buildArenaEnvironment();
+
+            // Instancia o Jogador Chibi
+            Player.init();
+
+            // Configura Toque
+            setupTouchEvents();
+
+            // Botões do HUD
+            document.getElementById('btn-cam-view').addEventListener('click', toggleCamera);
+            document.getElementById('btn-audio-toggle').addEventListener('click', toggleMute);
+            document.getElementById('btn-pause-toggle').addEventListener('click', togglePause);
+
+            // Botões de Menus
+            document.getElementById('btn-start-game').addEventListener('click', () => {
+                SoundEngine.init().then(() => startStage(1));
+            });
+
+            document.getElementById('btn-resume-game').addEventListener('click', togglePause);
+            document.getElementById('btn-restart-game').addEventListener('click', () => {
+                document.getElementById('screen-pause').classList.remove('active');
+                startStage(GameState.stage);
+            });
+
+            document.getElementById('btn-next-stage').addEventListener('click', () => {
+                startStage(GameState.stage + 1);
+            });
+
+            document.getElementById('btn-try-again').addEventListener('click', () => {
+                GameState.lives = 3;
+                GameState.score = 0;
+                updateHudScore();
+                updateHudLives();
+                startStage(1);
+            });
+
+            // Inicia Loop de Renderização
+            animate();
+        }
+
+        // Inicia quando o DOM estiver pronto
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initGame);
+        } else {
+            initGame();
+        }
+    })();
+    </script>
+</body>
+</html>
